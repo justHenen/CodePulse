@@ -1,0 +1,201 @@
+diff --git a/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/CircuitBreakerConfig.java b/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/CircuitBreakerConfig.java
+index f37df759..2b6ea37e 100644
+--- a/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/CircuitBreakerConfig.java
++++ b/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/CircuitBreakerConfig.java
+@@ -39,7 +39,7 @@ public class CircuitBreakerConfig {
+     public static final int DEFAULT_SLOW_CALL_DURATION_THRESHOLD = 60; // Seconds
+     private static final Predicate<Throwable> DEFAULT_RECORD_EXCEPTION_PREDICATE = throwable -> true;
+     private static final Predicate<Throwable> DEFAULT_IGNORE_EXCEPTION_PREDICATE = throwable -> false;
+-    public static final SlidingWindow DEFAULT_SLIDING_WINDOW_TYPE = SlidingWindow.COUNT_BASED;
++    public static final SlidingWindowType DEFAULT_SLIDING_WINDOW_TYPE = SlidingWindowType.COUNT_BASED;
+ 
+     // The default exception predicate counts all exceptions as failures.
+     private Predicate<Throwable> recordExceptionPredicate = DEFAULT_RECORD_EXCEPTION_PREDICATE;
+@@ -54,7 +54,7 @@ public class CircuitBreakerConfig {
+     private float failureRateThreshold = DEFAULT_FAILURE_RATE_THRESHOLD;
+     private int permittedNumberOfCallsInHalfOpenState = DEFAULT_PERMITTED_CALLS_IN_HALF_OPEN_STATE;
+     private int slidingWindowSize = DEFAULT_SLIDING_WINDOW_SIZE;
+-    private SlidingWindow slidingWindowType = DEFAULT_SLIDING_WINDOW_TYPE;
++    private SlidingWindowType slidingWindowType = DEFAULT_SLIDING_WINDOW_TYPE;
+     private int minimumNumberOfCalls = DEFAULT_MINIMUM_NUMBER_OF_CALLS;
+     private Duration waitDurationInOpenState = Duration.ofSeconds(DEFAULT_WAIT_DURATION_IN_OPEN_STATE);
+     private boolean automaticTransitionFromOpenToHalfOpenEnabled = false;
+@@ -124,7 +124,7 @@ public class CircuitBreakerConfig {
+         return permittedNumberOfCallsInHalfOpenState;
+     }
+ 
+-    public SlidingWindow getSlidingWindowType() {
++    public SlidingWindowType getSlidingWindowType() {
+         return slidingWindowType;
+     }
+ 
+@@ -156,7 +156,7 @@ public class CircuitBreakerConfig {
+         private int slidingWindowSize = DEFAULT_SLIDING_WINDOW_SIZE;
+         private Duration waitDurationInOpenState = Duration.ofSeconds(DEFAULT_SLOW_CALL_DURATION_THRESHOLD);
+         private boolean automaticTransitionFromOpenToHalfOpenEnabled = false;
+-        private SlidingWindow slidingWindowType = DEFAULT_SLIDING_WINDOW_TYPE;
++        private SlidingWindowType slidingWindowType = DEFAULT_SLIDING_WINDOW_TYPE;
+         private float slowCallRateThreshold = DEFAULT_SLOW_CALL_RATE_THRESHOLD;
+         private Duration slowCallDurationThreshold = Duration.ofSeconds(DEFAULT_SLOW_CALL_DURATION_THRESHOLD);
+ 
+@@ -274,13 +274,13 @@ public class CircuitBreakerConfig {
+         }
+ 
+         /**
+-         * @deprecated Use {@link #slidingWindow(int, int, SlidingWindow)} instead.
++         * @deprecated Use {@link #slidingWindow(int, int, SlidingWindowType)} instead.
+          */
+         public Builder ringBufferSizeInClosedState(int ringBufferSizeInClosedState) {
+             if (ringBufferSizeInClosedState < 1) {
+                 throw new IllegalArgumentException("ringBufferSizeInClosedState must be greater than 0");
+             }
+-            return slidingWindow(ringBufferSizeInClosedState, ringBufferSizeInClosedState, SlidingWindow.COUNT_BASED);
++            return slidingWindow(ringBufferSizeInClosedState, ringBufferSizeInClosedState, SlidingWindowType.COUNT_BASED);
+         }
+ 
+         /**
+@@ -305,14 +305,14 @@ public class CircuitBreakerConfig {
+          * @param slidingWindowType the type of the sliding window. Either COUNT_BASED or TIME_BASED.
+          * @return the CircuitBreakerConfig.Builder
+          */
+-        public Builder slidingWindow(int slidingWindowSize, int minimumNumberOfCalls, SlidingWindow slidingWindowType) {
++        public Builder slidingWindow(int slidingWindowSize, int minimumNumberOfCalls, SlidingWindowType slidingWindowType) {
+             if (slidingWindowSize < 1) {
+                 throw new IllegalArgumentException("slidingWindowSize must be greater than 0");
+             }
+             if (minimumNumberOfCalls < 1) {
+                 throw new IllegalArgumentException("minimumNumberOfCalls must be greater than 0");
+             }
+-            if (slidingWindowType == SlidingWindow.COUNT_BASED) {
++            if (slidingWindowType == SlidingWindowType.COUNT_BASED) {
+                 this.minimumNumberOfCalls = Math.min(minimumNumberOfCalls, slidingWindowSize);
+             }else{
+                 this.minimumNumberOfCalls = minimumNumberOfCalls;
+@@ -377,7 +377,7 @@ public class CircuitBreakerConfig {
+          * @param slidingWindowType the type of the sliding window. Either COUNT_BASED or TIME_BASED.
+          * @return the CircuitBreakerConfig.Builder
+          */
+-        public Builder slidingWindowType(SlidingWindow slidingWindowType) {
++        public Builder slidingWindowType(SlidingWindowType slidingWindowType) {
+             this.slidingWindowType = slidingWindowType;
+             return this;
+         }
+@@ -521,7 +521,7 @@ public class CircuitBreakerConfig {
+         }
+     }
+ 
+-    public enum SlidingWindow {
++    public enum SlidingWindowType {
+         TIME_BASED, COUNT_BASED
+     }
+ }
+diff --git a/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics.java b/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics.java
+index 79c3d4b3..d88ee072 100644
+--- a/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics.java
++++ b/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics.java
+@@ -40,8 +40,8 @@ class CircuitBreakerMetrics implements CircuitBreaker.Metrics {
+     private int minimumNumberOfCalls;
+     private final LongAdder numberOfNotPermittedCalls;
+ 
+-    CircuitBreakerMetrics(int slidingWindowSize, CircuitBreakerConfig circuitBreakerConfig) {
+-        if(circuitBreakerConfig.getSlidingWindowType() == CircuitBreakerConfig.SlidingWindow.COUNT_BASED){
++    private CircuitBreakerMetrics(int slidingWindowSize, CircuitBreakerConfig.SlidingWindowType slidingWindowType, CircuitBreakerConfig circuitBreakerConfig) {
++        if(circuitBreakerConfig.getSlidingWindowType() == slidingWindowType){
+             this.metrics = new FixedSizeSlidingWindowMetrics(slidingWindowSize);
+             this.minimumNumberOfCalls = Math.min(circuitBreakerConfig.getMinimumNumberOfCalls(), slidingWindowSize);
+         }else{
+@@ -54,6 +54,26 @@ class CircuitBreakerMetrics implements CircuitBreaker.Metrics {
+         this.numberOfNotPermittedCalls = new LongAdder();
+     }
+ 
++    private CircuitBreakerMetrics(int slidingWindowSize, CircuitBreakerConfig circuitBreakerConfig) {
++        this(slidingWindowSize, circuitBreakerConfig.getSlidingWindowType(), circuitBreakerConfig);
++    }
++
++    static CircuitBreakerMetrics forCosed(CircuitBreakerConfig circuitBreakerConfig) {
++        return new CircuitBreakerMetrics(circuitBreakerConfig.getSlidingWindowSize(), circuitBreakerConfig);
++    }
++
++    static CircuitBreakerMetrics forHalfOpen(int permittedNumberOfCallsInHalfOpenState,CircuitBreakerConfig circuitBreakerConfig) {
++        return new CircuitBreakerMetrics(permittedNumberOfCallsInHalfOpenState, CircuitBreakerConfig.SlidingWindowType.COUNT_BASED, circuitBreakerConfig);
++    }
++
++    static CircuitBreakerMetrics forForcedOpen(CircuitBreakerConfig circuitBreakerConfig) {
++        return new CircuitBreakerMetrics(0, circuitBreakerConfig);
++    }
++
++    static CircuitBreakerMetrics forDisabled(CircuitBreakerConfig circuitBreakerConfig) {
++        return new CircuitBreakerMetrics(0, circuitBreakerConfig);
++    }
++
+     /**
+      * Records a call which was not permitted, because the CircuitBreaker state is OPEN.
+      */
+diff --git a/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerStateMachine.java b/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerStateMachine.java
+index 5f2fedc8..f3a0b4ee 100644
+--- a/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerStateMachine.java
++++ b/resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerStateMachine.java
+@@ -376,8 +376,7 @@ public final class CircuitBreakerStateMachine implements CircuitBreaker {
+         private final AtomicBoolean isClosed;
+ 
+         ClosedState() {
+-            this.circuitBreakerMetrics = new CircuitBreakerMetrics(getCircuitBreakerConfig().getSlidingWindowSize(),
+-                    getCircuitBreakerConfig());
++            this.circuitBreakerMetrics = CircuitBreakerMetrics.forCosed(getCircuitBreakerConfig());
+             this.isClosed = new AtomicBoolean(true);
+         }
+ 
+@@ -536,7 +535,7 @@ public final class CircuitBreakerStateMachine implements CircuitBreaker {
+         private final CircuitBreakerMetrics circuitBreakerMetrics;
+ 
+         DisabledState() {
+-            this.circuitBreakerMetrics = new CircuitBreakerMetrics(0, getCircuitBreakerConfig());
++            this.circuitBreakerMetrics = CircuitBreakerMetrics.forDisabled(getCircuitBreakerConfig());
+         }
+ 
+         /**
+@@ -595,7 +594,7 @@ public final class CircuitBreakerStateMachine implements CircuitBreaker {
+         private final CircuitBreakerMetrics circuitBreakerMetrics;
+ 
+         ForcedOpenState() {
+-            this.circuitBreakerMetrics = new CircuitBreakerMetrics(0, circuitBreakerConfig);
++            this.circuitBreakerMetrics = CircuitBreakerMetrics.forForcedOpen(circuitBreakerConfig);
+         }
+ 
+         /**
+@@ -657,7 +656,7 @@ public final class CircuitBreakerStateMachine implements CircuitBreaker {
+ 
+         HalfOpenState() {
+             int permittedNumberOfCallsInHalfOpenState = circuitBreakerConfig.getPermittedNumberOfCallsInHalfOpenState();
+-            this.circuitBreakerMetrics = new CircuitBreakerMetrics(permittedNumberOfCallsInHalfOpenState, getCircuitBreakerConfig());
++            this.circuitBreakerMetrics = CircuitBreakerMetrics.forHalfOpen(permittedNumberOfCallsInHalfOpenState, getCircuitBreakerConfig());
+             this.permittedNumberOfCalls = new AtomicInteger(permittedNumberOfCallsInHalfOpenState);
+         }
+ 
+diff --git a/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/circuitbreaker/configuration/CircuitBreakerConfigurationProperties.java b/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/circuitbreaker/configuration/CircuitBreakerConfigurationProperties.java
+index 94bbc348..a75ab736 100644
+--- a/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/circuitbreaker/configuration/CircuitBreakerConfigurationProperties.java
++++ b/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/circuitbreaker/configuration/CircuitBreakerConfigurationProperties.java
+@@ -182,7 +182,7 @@ public class CircuitBreakerConfigurationProperties {
+ 		private Integer ringBufferSizeInClosedState;
+ 
+ 		@Nullable
+-		private SlidingWindow slidingWindowType;
++		private SlidingWindowType slidingWindowType;
+ 
+ 		@Min(1)
+ 		@Nullable
+@@ -441,11 +441,11 @@ public class CircuitBreakerConfigurationProperties {
+ 		}
+ 
+ 		@Nullable
+-		public SlidingWindow getSlidingWindowType() {
++		public SlidingWindowType getSlidingWindowType() {
+ 			return slidingWindowType;
+ 		}
+ 
+-		public void setSlidingWindowType(SlidingWindow slidingWindowType) {
++		public void setSlidingWindowType(SlidingWindowType slidingWindowType) {
+ 			this.slidingWindowType = slidingWindowType;
+ 		}
+ 	}

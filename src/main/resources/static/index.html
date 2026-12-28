@@ -1,0 +1,2195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodePulse · GitHub 代码库 AST 索引与精确行号架构问答控制台</title>
+  <style>
+    :root {
+      --bg: #080e1c;
+      --panel: #10192d;
+      --panel-2: #15223c;
+      --border: #203152;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: radial-gradient(circle at top right, #112040 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 20px 64px; }
+
+    /* 顶部栏 */
+    .topbar {
+      display: flex; justify-content: center; align-items: center;
+      background: linear-gradient(135deg, #101b33, #172748);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 24px;
+      margin-bottom: 18px;
+      text-align: center;
+    }
+    .brand h1 { margin: 0; font-size: 26px; letter-spacing: 0.6px; }
+
+    /* 通用控件 */
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      background: #0b1324;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+      font-family: inherit;
+    }
+    textarea { width: 100%; resize: vertical; min-height: 76px; line-height: 1.55; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+    button, a.btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border: none; border-radius: 8px; padding: 8px 14px;
+      font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none;
+      transition: background 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary { background: #1e293b; color: #e2e8f0; border: 1px solid var(--border); }
+    .btn-secondary:hover { background: #26354d; }
+    .btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* 状态徽章 */
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #1e293b; color: #cbd5e1; border: 1px solid var(--border);
+    }
+    .pill.ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+    .pill.warn { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .pill.err { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.35); }
+    .pill.info { background: rgba(59, 130, 246, 0.15); color: #93c5fd; border-color: rgba(59, 130, 246, 0.35); }
+    .pill.purple { background: rgba(139, 92, 246, 0.15); color: #c4b5fd; border-color: rgba(139, 92, 246, 0.35); }
+
+    /* 面板 */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    .panel-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      margin-bottom: 14px;
+    }
+    .panel-head h2 { margin: 0; font-size: 16px; }
+    .hint { font-size: 12px; color: var(--muted); }
+
+    /* 提交表单 */
+    .form-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) 180px auto auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 820px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    .checkbox-label {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* 进度条区域 */
+    .progress-box {
+      margin-top: 16px;
+      padding: 16px;
+      background: #0b1324;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: none;
+    }
+    .progress-box.active { display: block; }
+    .progress-meta { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .stages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .stage-step {
+      padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      background: #17233a; color: var(--muted); border: 1px solid transparent;
+    }
+    .stage-step.done { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+    .stage-step.current { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border-color: var(--accent); }
+    .stage-step.failed { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border-color: var(--red); }
+    .bar-track {
+      width: 100%; height: 10px; background: #17233a; border-radius: 999px; overflow: hidden; margin-bottom: 10px;
+    }
+    .bar-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, #3b82f6, #10b981);
+      transition: width 0.25s ease;
+    }
+    .bar-fill.failed { background: linear-gradient(90deg, #ef4444, #f97316); }
+    .event-log {
+      max-height: 130px; overflow-y: auto; font-family: var(--mono); font-size: 12px;
+      background: #060a14; border: 1px solid #17233a; border-radius: 8px; padding: 8px 10px; color: #cbd5e1;
+    }
+    .event-log div { margin-bottom: 3px; }
+
+    /* M2 架构问答区 */
+    .qa-controls {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px;
+    }
+    .qa-actions {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px;
+    }
+    .sample-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .sample-chip {
+      background: #132038; color: #93c5fd; border: 1px solid #243b63;
+      border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .sample-chip:hover { background: #1b2f52; }
+    .qa-result-box {
+      margin-top: 16px; padding: 16px 18px;
+      background: #0b1324; border: 1px solid var(--border); border-radius: 12px;
+      display: none;
+    }
+    .qa-result-box.active { display: block; }
+    .qa-metrics {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
+    }
+    .refusal-banner {
+      padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; font-size: 13px;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fcd34d;
+    }
+    .qa-answer {
+      background: #070d1a; border: 1px solid #1a2946; border-radius: 10px;
+      padding: 16px 18px; font-size: 14px; line-height: 1.72; color: #e2e8f0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .qa-answer code.inline-code {
+      font-family: var(--mono); font-size: 12.5px; background: #17233a; color: #93c5fd;
+      padding: 1px 5px; border-radius: 4px;
+    }
+    .cite-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: var(--mono); font-size: 12px; font-weight: 600;
+      padding: 2px 8px; margin: 0 2px; border-radius: 6px;
+      background: rgba(59, 130, 246, 0.18); color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.45);
+      cursor: pointer; vertical-align: baseline;
+    }
+    .cite-chip:hover {
+      background: rgba(59, 130, 246, 0.34); color: #ffffff; border-color: #60a5fa;
+    }
+    .citations-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px;
+    }
+    .sub-heading {
+      font-size: 13px; font-weight: 600; color: #cbd5e1; margin: 16px 0 8px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* 表格 */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid #1a2946; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; white-space: nowrap; }
+    tr:hover td { background: rgba(59, 130, 246, 0.05); }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+    .tag {
+      font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 5px;
+      background: #172540; color: #93c5fd; border: 1px solid #24395e;
+    }
+    .tag.call { background: #1d1b38; color: #c4b5fd; border-color: #352f61; }
+    .tag.src-vec { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+    .tag.src-kw { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    .lang-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; color: var(--muted); }
+    .alert {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px; display: none;
+    }
+    .alert.show { display: block; }
+    .alert.err { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    .alert.ok { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+    .empty { text-align: center; padding: 28px 12px; color: var(--muted); font-size: 13px; }
+
+    /* 源码高亮弹窗 */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.8); display: none;
+      align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(980px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--panel-2);
+    }
+    .modal-body { overflow: auto; padding: 12px 0; background: #070d1a; }
+
+    /* M3 PR Code Review 样式 */
+    .pr-form-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 720px) {
+      .pr-form-grid { grid-template-columns: 1fr; }
+    }
+    .pr-result-box {
+      margin-top: 16px; padding: 16px 18px;
+      background: #0b1324; border: 1px solid var(--border); border-radius: 12px;
+      display: none;
+    }
+    .pr-result-box.active { display: block; }
+    .finding-list { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+    .finding-card {
+      background: #070d1a; border: 1px solid #1e2d4d; border-left: 4px solid var(--accent);
+      border-radius: 10px; padding: 14px 16px;
+    }
+    .finding-card.sev-P0 { border-left-color: var(--red); }
+    .finding-card.sev-P1 { border-left-color: var(--amber); }
+    .finding-card.sev-P2 { border-left-color: var(--accent); }
+    .finding-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .finding-body { font-size: 13px; color: #cbd5e1; line-height: 1.65; }
+    .finding-body p { margin: 5px 0; }
+    pre.code-block { margin: 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; }
+    .code-line { display: flex; gap: 14px; padding: 1px 18px 1px 14px; border-left: 3px solid transparent; }
+    .code-line.hl {
+      background: rgba(59, 130, 246, 0.18);
+      border-left-color: #3b82f6;
+    }
+    .code-line.hl .ln { color: #93c5fd; font-weight: 700; }
+    .ln { min-width: 48px; text-align: right; color: #64748b; user-select: none; }
+    .lc { white-space: pre-wrap; word-break: break-word; color: #e2e8f0; flex: 1; }
+
+    /* 顶部 3-Tab 导航与折叠面板 */
+    .nav-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      margin-bottom: 18px;
+      padding: 6px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .nav-tab {
+      flex: 1; min-width: 180px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px; font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+    .nav-tab:hover { color: var(--text); background: rgba(59, 130, 246, 0.08); }
+    .nav-tab.active {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.22), rgba(139, 92, 246, 0.16));
+      color: #ffffff;
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    details.evidence-details {
+      margin-top: 14px;
+      border: 1px solid #1a2946;
+      border-radius: 10px;
+      background: #070d1a;
+      padding: 10px 14px;
+    }
+    details.evidence-details > summary {
+      cursor: pointer;
+      font-size: 13px; font-weight: 600; color: #93c5fd;
+      display: flex; align-items: center; justify-content: space-between;
+      list-style: none;
+    }
+    details.evidence-details > summary::-webkit-details-marker { display: none; }
+    details.evidence-details[open] > summary { margin-bottom: 10px; }
+
+    /* 刷新按钮加载动效与轻量 Toast 提示 */
+    .btn-refresh-ok {
+      border-color: rgba(16, 185, 129, 0.55) !important;
+      color: #6ee7b7 !important;
+      background: rgba(16, 185, 129, 0.14) !important;
+    }
+    .spinner {
+      width: 12px; height: 12px;
+      border: 2px solid rgba(148, 163, 184, 0.35);
+      border-top-color: #93c5fd;
+      border-radius: 50%;
+      display: inline-block;
+      animation: cp-spin 0.65s linear infinite;
+    }
+    @keyframes cp-spin { to { transform: rotate(360deg); } }
+    .toast {
+      position: fixed; right: 24px; bottom: 24px; z-index: 80;
+      padding: 10px 16px; border-radius: 10px;
+      background: #101d36; border: 1px solid rgba(59, 130, 246, 0.45);
+      color: #e2e8f0; font-size: 13px; font-weight: 500;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      opacity: 0; transform: translateY(10px); pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.ok { border-color: rgba(16, 185, 129, 0.55); color: #6ee7b7; }
+    .toast.err { border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; }
+    .auth-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .auth-modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 16px;
+    }
+    .auth-modal-mask.show { display: flex; }
+    .auth-modal {
+      width: 100%;
+      max-width: 420px;
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .auth-modal h2 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: #f8fafc;
+    }
+    .auth-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0 16px;
+    }
+    .auth-mode-btn {
+      background: #1e293b;
+      color: #94a3b8;
+      border: 1px solid #334155;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .auth-mode-btn.active {
+      background: rgba(59, 130, 246, 0.22);
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.55);
+    }
+    .auth-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .auth-field label {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .pr-form-grid {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <h1>CodePulse</h1>
+    </div>
+    <div class="auth-bar" id="authBar">
+      <span id="authUserPill" class="pill info" style="display:none;">-</span>
+      <span id="authQuotaPill" class="pill purple" style="display:none;">今日 AI 额度 -</span>
+      <button id="openAuthModalBtn" type="button" class="btn-primary btn-sm" style="display:none;">登录 / 注册</button>
+      <button id="logoutBtn" type="button" class="btn-secondary btn-sm" style="display:none;">退出登录</button>
+    </div>
+  </header>
+
+  <!-- 顶部 3-Tab 工作台导航 -->
+  <nav class="nav-tabs" role="tablist">
+    <button type="button" class="nav-tab active" data-tab="pr">PR 智能 Code Review</button>
+    <button type="button" class="nav-tab" data-tab="qa">代码库接入与架构问答</button>
+    <button type="button" class="nav-tab" data-tab="observe">AST 符号与 Trace 观测</button>
+  </nav>
+
+  <!-- ==================== Tab 1：PR 智能 Code Review（主入口） ==================== -->
+  <div id="tab-pr" class="tab-pane active">
+    <section class="panel" id="prReviewPanel">
+      <div class="panel-head">
+        <div>
+          <h2>GitHub PR 异步智能 Code Review</h2>
+          <div class="hint">输入 PR 链接 → RocketMQ 异步消费并自动复用/构建 AST 索引 → 多步 Tool Calling Agent 深度审查输出 P0/P1/P2 缺陷与 Markdown 报告</div>
+        </div>
+        <span class="pill purple">202 异步 · Agent Tool Calling · SSE 实时推送</span>
+      </div>
+
+      <form id="prReviewForm" class="pr-form-grid">
+        <input id="prUrlInput" type="text" required placeholder="https://github.com/owner/repo/pull/123" />
+        <label class="checkbox-label">
+          <input id="prForceCheckbox" type="checkbox" /> 强制重审
+        </label>
+        <button id="submitPrReviewBtn" type="submit" class="btn-primary">提交异步智能审查（202）</button>
+      </form>
+      <div id="prReviewAlert" class="alert"></div>
+
+      <div id="prProgressBox" class="progress-box">
+        <div class="progress-meta">
+          <div>
+            <strong id="prProgRepoKey">-</strong>
+            <span id="prProgReviewId" class="pill info mono" style="margin-left: 6px;">-</span>
+            <span id="prProgStage" class="pill purple mono" style="margin-left: 6px;">QUEUED</span>
+          </div>
+          <div class="mono" id="prProgPercent">0%</div>
+        </div>
+        <div class="bar-track"><div id="prProgBarFill" class="bar-fill"></div></div>
+        <div id="prProgMessage" class="hint" style="margin-top: 8px;">等待异步消费者接入...</div>
+      </div>
+
+      <div id="prResultBox" class="pr-result-box">
+        <div class="progress-meta">
+          <div>
+            <strong id="prResultTitle">-</strong>
+            <span id="prResultModePill" class="pill info mono" style="margin-left:6px;">-</span>
+            <span id="prResultRiskPill" class="pill" style="margin-left:6px;">-</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="followUpQaFromPrBtn" type="button" class="btn-secondary btn-sm">后续架构追问</button>
+            <button id="downloadPrReportBtn" type="button" class="btn-primary btn-sm">下载 Markdown 报告</button>
+            <button id="closePrDetailBtn" type="button" class="btn-secondary btn-sm">收起详情</button>
+          </div>
+        </div>
+        <div id="prResultMetrics" class="qa-metrics"></div>
+        <div id="prResultSummary" class="qa-answer" style="margin-bottom: 12px;"></div>
+
+        <div class="sub-heading">
+          <span>四维度缺陷清单（P0 / P1 / P2）</span>
+          <div style="display:flex;gap:8px;">
+            <select id="prFilterSeverity" style="padding:4px 8px;font-size:12px;">
+              <option value="">全部级别</option>
+              <option value="P0">P0 阻断合入</option>
+              <option value="P1">P1 严重缺陷</option>
+              <option value="P2">P2 规范建议</option>
+            </select>
+            <select id="prFilterDimension" style="padding:4px 8px;font-size:12px;">
+              <option value="">全部维度</option>
+              <option value="SECURITY">安全</option>
+              <option value="CONCURRENCY_TRANSACTION">并发与事务</option>
+              <option value="PERFORMANCE">性能</option>
+              <option value="CODE_QUALITY">规范</option>
+            </select>
+          </div>
+        </div>
+        <div id="prFindingList" class="finding-list"></div>
+
+        <details class="evidence-details">
+          <summary>
+            <span>▸ 查看自动召回的调用链与关联配置上下文</span>
+            <span id="prContextHint" class="hint mono"></span>
+          </summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>关联类型</th>
+                  <th>符号与精确位置</th>
+                  <th>召回依据</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="prContextTableBody"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+
+      <div class="sub-heading" style="margin-top: 18px;">
+        <span>最近 PR 智能审查历史记录</span>
+        <button id="refreshPrHistoryBtn" type="button" class="btn-secondary btn-sm">刷新历史</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>仓库与 PR</th>
+              <th>上下文模式</th>
+              <th>P0 / P1 / P2</th>
+              <th>风险等级</th>
+              <th>耗时</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="prHistoryTableBody">
+            <tr><td colspan="6" class="empty">正在加载 PR 审查记录...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== Tab 2：代码库接入与 SSE 流式架构问答 ==================== -->
+  <div id="tab-qa" class="tab-pane">
+    <section class="panel" id="qaPanel">
+      <div class="panel-head">
+        <div>
+          <h2>混合检索与精确行号架构问答</h2>
+          <div class="hint">双路召回（Qdrant 语义 + 符号/BM25）→ RRF 融合 → BGE-Reranker 精排；双信号低分短路拒答不调 LLM，点击引用跳转到高亮代码行</div>
+        </div>
+        <span class="pill info">repoId + commitSha 物理隔离</span>
+      </div>
+
+      <div class="qa-controls">
+        <select id="qaRepoSelect" style="min-width: 260px;">
+          <option value="">请选择已就绪仓库...</option>
+        </select>
+        <select id="qaLanguageSelect">
+          <option value="">全部语言</option>
+          <option value="java">java</option>
+          <option value="python">python</option>
+          <option value="go">go</option>
+          <option value="typescript">typescript</option>
+          <option value="javascript">javascript</option>
+          <option value="yaml">yaml</option>
+          <option value="markdown">markdown</option>
+          <option value="sql">sql</option>
+        </select>
+        <label class="hint" style="display:inline-flex;align-items:center;gap:6px;">
+          Top-K
+          <input id="qaTopKInput" type="number" min="1" max="20" value="6" style="width: 68px;" />
+        </label>
+      </div>
+
+      <textarea id="qaQuestionInput" placeholder="输入架构问题或精确类名/方法名/注解，例如：秒杀优惠券分布式锁是如何实现的？或：登录拦截器是如何鉴权的？"></textarea>
+
+      <div class="qa-actions">
+        <div class="sample-chips">
+          <span class="hint">示例提问：</span>
+          <button type="button" class="sample-chip" data-q="这个仓库的核心入口类和分层架构是怎样的？">核心入口与分层</button>
+          <button type="button" class="sample-chip" data-q="鉴权拦截或异常处理机制是如何实现的？">鉴权与异常处理</button>
+          <button type="button" class="sample-chip" data-q="核心数据持久化与并发控制是如何设计的？">持久化与并发控制</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button id="askQaStreamBtn" type="button" class="btn-primary">SSE 流式架构问答（低 TTFT）</button>
+        </div>
+      </div>
+
+      <div id="qaAlert" class="alert"></div>
+
+      <div id="qaResultBox" class="qa-result-box">
+        <div id="qaMetrics" class="qa-metrics"></div>
+        <div id="qaRefusalBanner" class="refusal-banner" style="display: none;"></div>
+        <div id="qaAnswerSection">
+          <div class="sub-heading">
+            <span>架构回答（点击蓝色引用标签跳转至受控高亮源码）</span>
+            <span id="qaAuditHint" class="hint"></span>
+          </div>
+          <div id="qaAnswerBody" class="qa-answer"></div>
+          <div id="qaCitationsBar" class="citations-bar"></div>
+        </div>
+
+        <details class="evidence-details" id="qaEvidenceDetails">
+          <summary>
+            <span>▸ 查看检索依据与四维得分明细（Vector / BM25 / RRF / Rerank）</span>
+            <span id="qaScopeLabel" class="hint mono"></span>
+          </summary>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>代码符号与精确引用</th>
+                  <th>召回来源</th>
+                  <th>Vector / BM25</th>
+                  <th>RRF / Rerank</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="qaEvidenceTableBody"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="panel" id="indexPanel">
+      <div class="panel-head">
+        <h2>提交 GitHub 仓库异步 AST 索引</h2>
+        <span id="systemInfoBadge" class="hint">仅允许白名单 https://github.com/{owner}/{repo}，自动按 repoUrl + commitSha 防重加锁</span>
+      </div>
+      <form id="indexForm" class="form-grid">
+        <input id="repoUrlInput" type="text" required placeholder="https://github.com/owner/repo" />
+        <input id="branchInput" type="text" placeholder="分支（留空取默认分支）" />
+        <label class="checkbox-label">
+          <input id="forceCheckbox" type="checkbox" /> 强制重建
+        </label>
+        <button id="submitIndexBtn" type="submit" class="btn-primary">开始 AST 索引</button>
+      </form>
+      <div id="submitAlert" class="alert"></div>
+
+      <div id="progressBox" class="progress-box">
+        <div class="progress-meta">
+          <div>
+            <strong id="progRepoKey">-</strong>
+            <span id="progJobId" class="pill info mono">-</span>
+            <span id="progCommit" class="pill mono">-</span>
+          </div>
+          <div>
+            <span id="progStats" class="hint"></span>
+            <strong id="progPercent" style="margin-left: 8px;">0%</strong>
+          </div>
+        </div>
+        <div id="stageStepper" class="stages">
+          <span class="stage-step" data-stage="QUEUED">QUEUED 队列</span>
+          <span class="stage-step" data-stage="CLONING">CLONING 浅克隆</span>
+          <span class="stage-step" data-stage="PARSING_AST">PARSING_AST 语法树解析</span>
+          <span class="stage-step" data-stage="EMBEDDING">EMBEDDING 向量入库</span>
+          <span class="stage-step" data-stage="SWITCHING">SWITCHING 版本切换</span>
+          <span class="stage-step" data-stage="COMPLETED">COMPLETED 就绪</span>
+        </div>
+        <div class="bar-track"><div id="progBarFill" class="bar-fill"></div></div>
+        <div id="progMessage" class="hint" style="margin-bottom: 8px;">等待实时事件推送...</div>
+        <div id="eventLog" class="event-log"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>已接入 GitHub 仓库列表</h2>
+        <button id="refreshReposBtn" class="btn-secondary btn-sm">刷新仓库列表</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>仓库标识</th>
+              <th>默认分支</th>
+              <th>生效 Commit</th>
+              <th>状态</th>
+              <th>文件 / AST 符号数</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="repoTableBody">
+            <tr><td colspan="6" class="empty">正在加载已接入仓库列表...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== Tab 3：AST 符号浏览器与 Trace 观测看板 ==================== -->
+  <div id="tab-observe" class="tab-pane">
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>已解析 AST 代码符号与切片清单</h2>
+          <div id="symbolScopeHint" class="hint">请从「代码库接入与架构问答」页的仓库列表选择仓库，查看隔离版本下的符号清单</div>
+        </div>
+        <span id="symbolTotalBadge" class="pill">0 条符号</span>
+      </div>
+
+      <div id="langChips" class="lang-chips"></div>
+
+      <div class="filter-bar">
+        <select id="filterLanguage">
+          <option value="">全部语言</option>
+          <option value="java">java</option>
+          <option value="python">python</option>
+          <option value="go">go</option>
+          <option value="typescript">typescript</option>
+          <option value="javascript">javascript</option>
+          <option value="yaml">yaml</option>
+          <option value="markdown">markdown</option>
+          <option value="sql">sql</option>
+          <option value="xml">xml</option>
+        </select>
+        <select id="filterSymbolType">
+          <option value="">全部符号类型</option>
+          <option value="CLASS">CLASS</option>
+          <option value="INTERFACE">INTERFACE</option>
+          <option value="RECORD">RECORD</option>
+          <option value="ENUM">ENUM</option>
+          <option value="METHOD">METHOD</option>
+          <option value="CONSTRUCTOR">CONSTRUCTOR</option>
+          <option value="SECTION">SECTION</option>
+          <option value="CHUNK">CHUNK</option>
+        </select>
+        <input id="filterKeyword" type="text" placeholder="按符号名 / 全限定名 / 文件路径筛选..." style="min-width: 260px;" />
+        <button id="searchSymbolsBtn" class="btn-primary btn-sm">筛选符号</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>类型</th>
+              <th>符号与签名</th>
+              <th>精确文件行号</th>
+              <th>注解与调用符号</th>
+              <th>源码</th>
+            </tr>
+          </thead>
+          <tbody id="symbolTableBody">
+            <tr><td colspan="5" class="empty">尚未选择仓库</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination">
+        <span id="pageInfo">第 1 页</span>
+        <div style="display: flex; gap: 8px;">
+          <button id="prevPageBtn" class="btn-secondary btn-sm" disabled>上一页</button>
+          <button id="nextPageBtn" class="btn-secondary btn-sm" disabled>下一页</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="traceEvalPanel">
+      <div class="panel-head">
+        <div>
+          <h2>全链路异步 Trace 观测看板</h2>
+          <div class="hint">实时统计请求总量、低分短路拒答率、首字延迟（TTFT）与混合检索耗时明细</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button id="refreshTraceBtn" type="button" class="btn-secondary btn-sm">刷新 Trace 看板</button>
+        </div>
+      </div>
+
+      <div id="traceSummaryMetrics" class="qa-metrics">
+        <span class="pill">正在加载全链路观测指标...</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Trace ID / 场景</th>
+              <th>仓库与提问</th>
+              <th>状态 / 拒答</th>
+              <th>各路召回 / Max Rerank</th>
+              <th>耗时（检索 / TTFT / 总计）</th>
+            </tr>
+          </thead>
+          <tbody id="traceTableBody">
+            <tr><td colspan="5" class="empty">暂无 Trace 观测记录</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 轻量 Toast 提示 -->
+<div id="appToast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 受控源码高亮查看模态框 -->
+<div id="codeModal" class="modal-backdrop">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <strong id="modalTitle" class="mono">-</strong>
+        <div id="modalSubtitle" class="hint mono">-</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <span id="modalOriginPill" class="pill info mono" style="display:none;">-</span>
+        <button id="closeModalBtn" class="btn-secondary btn-sm">关闭</button>
+      </div>
+    </div>
+    <div id="modalBody" class="modal-body">
+      <pre id="modalCode" class="code-block"></pre>
+    </div>
+  </div>
+</div>
+
+<div id="authModalMask" class="auth-modal-mask" role="dialog" aria-modal="true">
+  <div class="auth-modal">
+    <h2>登录 CodePulse 控制台</h2>
+    <div class="hint">使用平台账号登录（HttpOnly Cookie 会话鉴权 + 用户级每日 AI 额度保护，无需手动输入 API Token）</div>
+    <div class="auth-mode-tabs">
+      <button id="authTabLogin" type="button" class="auth-mode-btn active">账号登录</button>
+      <button id="authTabRegister" type="button" class="auth-mode-btn">自助注册</button>
+    </div>
+    <form id="authForm">
+      <div class="auth-field">
+        <label for="authUsernameInput">用户名（3~32 位字母/数字/_ . -）</label>
+        <input id="authUsernameInput" type="text" required minlength="3" maxlength="32" autocomplete="username" placeholder="例如：developer01" />
+      </div>
+      <div class="auth-field" id="authDisplayNameField" style="display:none;">
+        <label for="authDisplayNameInput">展示昵称（可选）</label>
+        <input id="authDisplayNameInput" type="text" maxlength="32" placeholder="留空默认使用用户名" />
+      </div>
+      <div class="auth-field">
+        <label for="authPasswordInput">密码（6~64 位）</label>
+        <input id="authPasswordInput" type="password" required minlength="6" maxlength="64" autocomplete="current-password" placeholder="请输入密码" />
+      </div>
+      <div id="authModalAlert" class="alert"></div>
+      <button id="authSubmitBtn" type="submit" class="btn-primary" style="width:100%;margin-top:8px;">立即登录</button>
+    </form>
+  </div>
+</div>
+
+<script>
+  const STAGE_ORDER = ['QUEUED', 'CLONING', 'PARSING_AST', 'EMBEDDING', 'SWITCHING', 'COMPLETED'];
+  const state = {
+    auth: null,
+    authMode: 'login',
+    repos: [],
+    selectedRepoId: null,
+    selectedRepoCommit: '',
+    page: 1,
+    size: 20,
+    total: 0,
+    symbols: [],
+    qaRepoId: null,
+    qaCommitSha: '',
+    currentPrReview: null,
+    qaStreamAbortController: null,
+    sseAbortController: null
+  };
+
+  function escapeHtml(value) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function shortSha(sha) {
+    if (!sha) return '-';
+    return sha.length > 8 ? sha.slice(0, 8) : sha;
+  }
+
+  function formatNum(val, digits = 4) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return '-';
+    return Number(val).toFixed(digits);
+  }
+
+  function showAlert(id, type, msg) {
+    const el = document.getElementById(id);
+    el.className = 'alert show ' + (type === 'ok' ? 'ok' : 'err');
+    el.textContent = msg;
+  }
+
+  let toastTimer = null;
+  function showToast(msg, type = 'ok') {
+    const el = document.getElementById('appToast');
+    if (!el) return;
+    el.className = 'toast show ' + (type === 'err' ? 'err' : 'ok');
+    el.textContent = msg;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
+  }
+
+  function bindRefreshButton(btnId, asyncFn, successToast) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const originalText = btn.dataset.origText || btn.textContent.trim();
+      btn.dataset.origText = originalText;
+      btn.disabled = true;
+      btn.classList.remove('btn-refresh-ok');
+      btn.innerHTML = '<span class="spinner"></span> 刷新中...';
+      const start = Date.now();
+      try {
+        await asyncFn();
+        const wait = Math.max(0, 260 - (Date.now() - start));
+        if (wait > 0) await new Promise(r => setTimeout(r, wait));
+        btn.innerHTML = '✓ 已刷新';
+        btn.classList.add('btn-refresh-ok');
+        showToast(`${successToast}（${new Date().toLocaleTimeString()}）`, 'ok');
+        setTimeout(() => {
+          btn.classList.remove('btn-refresh-ok');
+          btn.textContent = originalText;
+          btn.disabled = false;
+        }, 1100);
+      } catch (err) {
+        btn.textContent = originalText;
+        btn.disabled = false;
+        showToast('刷新失败：' + (err && err.message ? err.message : '网络异常'), 'err');
+      }
+    });
+  }
+
+  function clearAlert(id) {
+    const el = document.getElementById(id);
+    el.className = 'alert';
+    el.textContent = '';
+  }
+
+  function setAuthMode(mode) {
+    state.authMode = mode === 'register' ? 'register' : 'login';
+    const isReg = state.authMode === 'register';
+    document.getElementById('authTabLogin').classList.toggle('active', !isReg);
+    document.getElementById('authTabRegister').classList.toggle('active', isReg);
+    document.getElementById('authDisplayNameField').style.display = isReg ? 'flex' : 'none';
+    document.getElementById('authPasswordInput').setAttribute('autocomplete', isReg ? 'new-password' : 'current-password');
+    document.getElementById('authSubmitBtn').textContent = isReg ? '注册并登录' : '立即登录';
+    clearAlert('authModalAlert');
+  }
+
+  function openAuthModal(reasonMsg) {
+    const mask = document.getElementById('authModalMask');
+    mask.classList.add('show');
+    if (reasonMsg) {
+      showAlert('authModalAlert', 'err', reasonMsg);
+    } else {
+      clearAlert('authModalAlert');
+    }
+    const allowReg = !state.auth || state.auth.allowRegister !== false;
+    document.getElementById('authTabRegister').style.display = allowReg ? '' : 'none';
+    if (!allowReg) {
+      setAuthMode('login');
+    }
+    setTimeout(() => document.getElementById('authUsernameInput').focus(), 50);
+  }
+
+  function closeAuthModal() {
+    document.getElementById('authModalMask').classList.remove('show');
+    clearAlert('authModalAlert');
+  }
+
+  function renderAuthHeader(session) {
+    state.auth = session;
+    const userPill = document.getElementById('authUserPill');
+    const quotaPill = document.getElementById('authQuotaPill');
+    const loginBtn = document.getElementById('openAuthModalBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    if (session && session.authenticated) {
+      userPill.style.display = '';
+      userPill.textContent = `用户：${session.displayName || session.username}`;
+      quotaPill.style.display = '';
+      quotaPill.textContent = `今日 AI 额度 ${session.dailyAiQuotaRemaining} / ${session.dailyAiQuotaLimit}`;
+      loginBtn.style.display = 'none';
+      logoutBtn.style.display = '';
+    } else if (session && session.authEnabled) {
+      userPill.style.display = 'none';
+      quotaPill.style.display = 'none';
+      loginBtn.style.display = '';
+      logoutBtn.style.display = 'none';
+    } else {
+      userPill.style.display = 'none';
+      quotaPill.style.display = 'none';
+      loginBtn.style.display = 'none';
+      logoutBtn.style.display = 'none';
+    }
+  }
+
+  async function refreshAuthSession() {
+    try {
+      const resp = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      const json = await resp.json().catch(() => null);
+      if (resp.ok && json && json.code === 200 && json.data) {
+        renderAuthHeader(json.data);
+        return json.data;
+      }
+    } catch {
+      // 忽略网络瞬态异常
+    }
+    return null;
+  }
+
+  async function apiFetch(url, options = {}) {
+    const mergedOptions = Object.assign({ credentials: 'same-origin' }, options);
+    const resp = await fetch(url, mergedOptions);
+    const json = await resp.json().catch(() => null);
+    if (resp.status === 401 || (json && json.code === 401)) {
+      const errMsg = (json && json.message) ? json.message : '未登录或登录态已过期，请先登录';
+      openAuthModal(errMsg);
+      throw new Error(errMsg);
+    }
+    if (!resp.ok || !json || json.code !== 200) {
+      const errMsg = (json && json.message) ? json.message : ('请求失败: HTTP ' + resp.status);
+      throw new Error(errMsg);
+    }
+    return json.data;
+  }
+
+  async function loadDashboard() {
+    clearAlert('submitAlert');
+    try {
+      const info = await apiFetch('/api/system/info');
+      const badge = document.getElementById('systemInfoBadge');
+      badge.textContent = `Chat: ${info.chatModel} · Embedding: ${info.embeddingModel} · Rerank: ${info.rerankModel} · SiliconFlow Key: ${info.siliconflowKeyConfigured ? '已配置' : '未配置'}`;
+      await Promise.all([loadRepos(), loadPrHistory(), loadTracesAndSummary()]);
+    } catch (err) {
+      showAlert('submitAlert', 'err', '加载系统数据失败：' + err.message);
+    }
+  }
+
+  function statusPillHtml(status) {
+    if (status === 'READY') return '<span class="pill ok">READY</span>';
+    if (status === 'INDEXING' || status === 'PENDING') return `<span class="pill warn">${escapeHtml(status)}</span>`;
+    if (status === 'FAILED') return '<span class="pill err">FAILED</span>';
+    return `<span class="pill">${escapeHtml(status || '-')}</span>`;
+  }
+
+  function syncQaRepoSelect(repos) {
+    const select = document.getElementById('qaRepoSelect');
+    const prev = select.value;
+    const readyRepos = (repos || []).filter(r => r.activeCommitSha && r.activeCommitSha.trim() !== '');
+    if (readyRepos.length === 0) {
+      select.innerHTML = '<option value="">暂无已就绪仓库（请先完成仓库索引）</option>';
+      return;
+    }
+    select.innerHTML = readyRepos.map(r =>
+      `<option value="${Number(r.id)}">${escapeHtml(r.repoKey)} (${escapeHtml(shortSha(r.activeCommitSha))} · ${escapeHtml(r.indexedChunkCount ?? 0)} 符号)</option>`
+    ).join('');
+    if (prev && readyRepos.some(r => String(r.id) === String(prev))) {
+      select.value = prev;
+    } else if (state.selectedRepoId && readyRepos.some(r => String(r.id) === String(state.selectedRepoId))) {
+      select.value = String(state.selectedRepoId);
+    }
+  }
+
+  async function loadRepos() {
+    const tbody = document.getElementById('repoTableBody');
+    try {
+      const repos = await apiFetch('/api/repos');
+      state.repos = repos || [];
+      syncQaRepoSelect(state.repos);
+      if (state.repos.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无已接入仓库，请在上方输入 GitHub URL 开始首次 AST 索引</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.repos.map(r => `
+        <tr>
+          <td>
+            <div><strong>${escapeHtml(r.repoKey)}</strong></div>
+            <div class="hint mono">${escapeHtml(r.repoUrl)}</div>
+            ${r.lastError ? `<div class="hint" style="color:#fca5a5;">最近错误: ${escapeHtml(r.lastError)}</div>` : ''}
+          </td>
+          <td class="mono">${escapeHtml(r.defaultBranch || '-')}</td>
+          <td class="mono" title="${escapeHtml(r.activeCommitSha || '')}">${escapeHtml(shortSha(r.activeCommitSha))}</td>
+          <td>${statusPillHtml(r.status)}</td>
+          <td class="mono">${escapeHtml(r.indexedFileCount ?? 0)} 文件 / ${escapeHtml(r.indexedChunkCount ?? 0)} 符号</td>
+          <td style="white-space: nowrap;">
+            <button class="btn-primary btn-sm" onclick="focusQaRepo(${Number(r.id)})">架构问答</button>
+            <button class="btn-secondary btn-sm" onclick="selectRepo(${Number(r.id)})">符号清单</button>
+            <button class="btn-secondary btn-sm" onclick="quickReindex('${escapeHtml(r.repoUrl)}', '${escapeHtml(r.defaultBranch || '')}')">重索引</button>
+          </td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  function switchTab(tabId) {
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabId);
+    });
+    document.querySelectorAll('.tab-pane').forEach(pane => {
+      pane.classList.toggle('active', pane.id === 'tab-' + tabId);
+    });
+    if (tabId === 'observe') {
+      loadTracesAndSummary();
+    }
+  }
+
+  document.querySelectorAll('.nav-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  window.focusQaRepo = function(repoId) {
+    switchTab('qa');
+    const select = document.getElementById('qaRepoSelect');
+    if (Array.from(select.options).some(o => String(o.value) === String(repoId))) {
+      select.value = String(repoId);
+    }
+    document.getElementById('qaPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('qaQuestionInput').focus();
+  };
+
+  window.quickReindex = function(repoUrl, branch) {
+    switchTab('qa');
+    document.getElementById('repoUrlInput').value = repoUrl;
+    document.getElementById('branchInput').value = branch;
+    document.getElementById('forceCheckbox').checked = true;
+    document.getElementById('indexPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  window.selectRepo = function(repoId) {
+    state.selectedRepoId = repoId;
+    state.page = 1;
+    switchTab('observe');
+    loadSymbols();
+  };
+
+  /**
+   * 安全渲染架构问答正文：严格先 HTML 转义，再将精确行号引用 [filePath:Lstart-Lend] 转为可点击跳转芯片。
+   */
+  function renderAnswerWithClickableCitations(answerText, repoId, commitSha) {
+    let html = escapeHtml(answerText || '');
+    // 1. 渲染行内代码 `code`
+    html = html.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
+    // 2. 渲染加粗 **text**
+    html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    // 3. 将经过白名单校验的 [path/to/File.java:L10-L45] 转换为可点击按钮芯片
+    html = html.replace(/\[([A-Za-z0-9_./-]+):L(\d+)(?:-L?(\d+))?\]/g, (match, filePath, sLine, eLine) => {
+      const start = Number(sLine);
+      const end = eLine ? Number(eLine) : start;
+      const parts = filePath.split('/');
+      const shortName = parts[parts.length - 1] || filePath;
+      return `<button type="button" class="cite-chip" title="点击跳转高亮源码：${escapeHtml(filePath)}:L${start}-L${end}" `
+        + `data-repo-id="${Number(repoId)}" data-commit="${escapeHtml(commitSha || '')}" `
+        + `data-file-path="${escapeHtml(filePath)}" data-start="${start}" data-end="${end}">`
+        + `${escapeHtml(shortName)}:L${start}-L${end}</button>`;
+    });
+    return html;
+  }
+
+  function renderEvidenceRows(evidences, repoId, commitSha) {
+    const tbody = document.getElementById('qaEvidenceTableBody');
+    if (!evidences || evidences.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">本次检索未命中任何候选代码片段</td></tr>';
+      return;
+    }
+    tbody.innerHTML = evidences.map((ev, idx) => {
+      const sourceTags = (ev.recallSources || []).map(src => {
+        const cls = src === 'VECTOR' ? 'src-vec' : 'src-kw';
+        return `<span class="tag ${cls}">${escapeHtml(src)}</span>`;
+      }).join('');
+      const rerankBadgeCls = (ev.rerankScore != null && ev.rerankScore >= 0.30) ? 'ok' : 'warn';
+      return `
+        <tr>
+          <td class="mono">#${idx + 1}</td>
+          <td>
+            <div class="mono"><strong>${escapeHtml(ev.symbolName || ev.fileName)}</strong> <span class="pill purple mono" style="padding:1px 6px;font-size:11px;">${escapeHtml(ev.symbolType)}</span></div>
+            <div class="hint mono">${escapeHtml(ev.filePath)}:L${escapeHtml(ev.startLine)}-L${escapeHtml(ev.endLine)}</div>
+            ${ev.signature ? `<div class="hint mono" style="color:#cbd5e1;margin-top:2px;">${escapeHtml(ev.signature)}</div>` : ''}
+          </td>
+          <td><div class="tag-list">${sourceTags || '<span class="hint">-</span>'}</div></td>
+          <td class="mono">
+            <div>Vec: ${formatNum(ev.vectorScore)} ${ev.vectorRank ? `(R${ev.vectorRank})` : ''}</div>
+            <div>BM25: ${formatNum(ev.keywordScore)} ${ev.keywordRank ? `(R${ev.keywordRank})` : ''}</div>
+          </td>
+          <td class="mono">
+            <div>RRF: ${formatNum(ev.rrfScore, 5)}</div>
+            <div style="margin-top:3px;"><span class="pill ${rerankBadgeCls} mono">Rerank: ${formatNum(ev.rerankScore)}</span></div>
+          </td>
+          <td style="white-space: nowrap;">
+            <button type="button" class="btn-secondary btn-sm cite-jump-btn"
+              data-repo-id="${Number(repoId)}" data-commit="${escapeHtml(commitSha || '')}"
+              data-file-path="${escapeHtml(ev.filePath)}" data-start="${Number(ev.startLine)}" data-end="${Number(ev.endLine)}">
+              跳转高亮行
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderQaMetrics(stats, refused, llmCalled, strippedCount, extra = {}) {
+    const metricsEl = document.getElementById('qaMetrics');
+    const items = [];
+    items.push(refused
+      ? '<span class="pill warn">已触发低分短路拒答（零 LLM 消耗）</span>'
+      : '<span class="pill ok">SSE 流式回答完成（白名单引用校验通过）</span>');
+    if (stats) {
+      items.push(`<span class="pill mono">Vector: ${stats.vectorHits}</span>`);
+      items.push(`<span class="pill mono">Keyword/BM25: ${stats.keywordHits}</span>`);
+      items.push(`<span class="pill mono">RRF 融合: ${stats.fusedCandidates}</span>`);
+      items.push(`<span class="pill ${stats.maxRerankScore >= stats.minRerankThreshold ? 'ok' : 'warn'} mono">Max Rerank: ${formatNum(stats.maxRerankScore)} (阈值 ${formatNum(stats.minRerankThreshold, 2)})</span>`);
+      if (stats.ttftMs > 0) {
+        items.push(`<span class="pill ok mono">TTFT ${stats.ttftMs}ms</span>`);
+      }
+      items.push(`<span class="pill mono">检索 ${stats.retrievalCostMs}ms</span>`);
+      if (llmCalled) {
+        items.push(`<span class="pill mono">LLM ${stats.llmCostMs}ms</span>`);
+      }
+      items.push(`<span class="pill mono">总耗时 ${stats.totalCostMs}ms</span>`);
+    }
+    if (extra.traceId) {
+      items.push(`<span class="pill mono">Trace: ${escapeHtml(extra.traceId)}</span>`);
+    }
+    if (strippedCount > 0) {
+      items.push(`<span class="pill err mono">已拦截幻觉引用: ${strippedCount}</span>`);
+    }
+    metricsEl.innerHTML = items.join('');
+  }
+
+  /**
+   * 调用受控源码接口并在模态框高亮定位至目标代码行区间。
+   */
+  async function openHighlightedSource(repoId, filePath, startLine, endLine, commitSha) {
+    const modal = document.getElementById('codeModal');
+    const titleEl = document.getElementById('modalTitle');
+    const subEl = document.getElementById('modalSubtitle');
+    const originEl = document.getElementById('modalOriginPill');
+    const codeEl = document.getElementById('modalCode');
+
+    titleEl.textContent = `${filePath}:L${startLine}-L${endLine}`;
+    subEl.textContent = '正在加载受控源码上下文...';
+    originEl.style.display = 'none';
+    codeEl.innerHTML = '<div class="empty">加载中...</div>';
+    modal.classList.add('open');
+
+    try {
+      const params = new URLSearchParams({
+        filePath,
+        startLine: String(startLine || 1),
+        endLine: String(endLine || startLine || 1),
+        contextLines: '20'
+      });
+      if (commitSha) {
+        params.set('commitSha', commitSha);
+      }
+      const data = await apiFetch(`/api/repos/${Number(repoId)}/source?${params.toString()}`);
+      titleEl.textContent = `${data.filePath}:L${data.highlightStartLine}-L${data.highlightEndLine}`;
+      subEl.textContent = `${data.repoKey} @ ${shortSha(data.commitSha)} · ${data.language} · 展示 L${data.windowStartLine}-L${data.windowEndLine} / 共 ${data.totalLines} 行`;
+      originEl.style.display = 'inline-flex';
+      originEl.className = 'pill ok mono';
+      originEl.textContent = data.sourceOrigin || 'SYMBOL_TABLE';
+
+      const lines = data.lines || [];
+      if (lines.length === 0) {
+        codeEl.innerHTML = '<div class="empty">未找到可显示的源码行</div>';
+        return;
+      }
+      codeEl.innerHTML = lines.map(line =>
+        `<div class="code-line ${line.highlighted ? 'hl' : ''}" data-line="${Number(line.lineNumber)}">`
+        + `<span class="ln">${Number(line.lineNumber)}</span>`
+        + `<span class="lc">${escapeHtml(line.content)}</span>`
+        + `</div>`
+      ).join('');
+
+      const firstHl = codeEl.querySelector('.code-line.hl');
+      if (firstHl) {
+        requestAnimationFrame(() => firstHl.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      }
+    } catch (err) {
+      subEl.textContent = '加载受控源码失败';
+      codeEl.innerHTML = `<div class="empty" style="color:#fca5a5;">${escapeHtml(err.message)}</div>`;
+    }
+  }
+
+  // 事件委托：处理问答正文、引用芯片栏、证据表中的点击跳转高亮源码行为
+  document.getElementById('qaResultBox').addEventListener('click', (e) => {
+    const btn = e.target.closest('.cite-chip, .cite-jump-btn');
+    if (!btn) return;
+    const repoId = Number(btn.dataset.repoId);
+    const filePath = btn.dataset.filePath;
+    const startLine = Number(btn.dataset.start || 1);
+    const endLine = Number(btn.dataset.end || startLine);
+    const commitSha = btn.dataset.commit || '';
+    if (repoId && filePath) {
+      openHighlightedSource(repoId, filePath, startLine, endLine, commitSha);
+    }
+  });
+
+  document.querySelectorAll('.sample-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('qaQuestionInput').value = btn.dataset.q || '';
+      document.getElementById('qaQuestionInput').focus();
+    });
+  });
+
+  document.getElementById('askQaStreamBtn').addEventListener('click', executeStreamingQa);
+
+  // ===================== SSE 流式架构问答（低 TTFT） =====================
+  async function executeStreamingQa() {
+    clearAlert('qaAlert');
+    const repoId = Number(document.getElementById('qaRepoSelect').value);
+    const question = document.getElementById('qaQuestionInput').value.trim();
+    const language = document.getElementById('qaLanguageSelect').value;
+    const topK = Number(document.getElementById('qaTopKInput').value) || 6;
+
+    if (!repoId) {
+      showAlert('qaAlert', 'err', '请先选择一个已就绪（READY）的仓库');
+      return;
+    }
+    if (!question) {
+      showAlert('qaAlert', 'err', '请输入要提问的架构问题或精确代码符号');
+      return;
+    }
+
+    if (state.qaStreamAbortController) {
+      state.qaStreamAbortController.abort();
+    }
+    const controller = new AbortController();
+    state.qaStreamAbortController = controller;
+
+    const streamBtn = document.getElementById('askQaStreamBtn');
+    streamBtn.disabled = true;
+
+    const box = document.getElementById('qaResultBox');
+    box.classList.add('active');
+    document.getElementById('qaAnswerSection').style.display = 'block';
+    document.getElementById('qaRefusalBanner').style.display = 'none';
+    document.getElementById('qaCitationsBar').innerHTML = '';
+    document.getElementById('qaAuditHint').textContent = 'SSE 流式连接建立中...';
+    const answerBody = document.getElementById('qaAnswerBody');
+    answerBody.textContent = '';
+
+    let rawStreamBuffer = '';
+    try {
+      const resp = await fetch('/api/qa/ask/stream', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream, application/json'
+        },
+        body: JSON.stringify({ repoId, question, language: language || null, topK }),
+        signal: controller.signal
+      });
+      if (!resp.ok || !resp.body) {
+        const json = await resp.json().catch(() => null);
+        const msg = (json && json.message) ? json.message : ('流式问答建立失败: HTTP ' + resp.status);
+        if (resp.status === 401 || (json && json.code === 401)) {
+          openAuthModal(msg);
+        }
+        throw new Error(msg);
+      }
+      refreshAuthSession();
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || '';
+
+        for (const frame of frames) {
+          let eventName = 'message';
+          const dataLines = [];
+          for (const line of frame.split(/\r?\n/)) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+          }
+          if (dataLines.length === 0) continue;
+          let payload;
+          try {
+            payload = JSON.parse(dataLines.join('\n'));
+          } catch {
+            continue;
+          }
+
+          if (eventName === 'stage' || payload.type === 'stage') {
+            document.getElementById('qaAuditHint').textContent = `[${payload.stage}] ${payload.message || ''}`;
+          } else if (eventName === 'meta' || payload.type === 'meta') {
+            document.getElementById('qaScopeLabel').textContent = `${payload.repoKey || ''} @ ${shortSha(payload.commitSha)}`;
+            renderEvidenceRows(payload.evidences || [], payload.repoId || repoId, payload.commitSha || '');
+            renderQaMetrics(payload.stats, payload.refused, !payload.refused, 0, payload);
+          } else if (eventName === 'delta' || payload.type === 'delta') {
+            rawStreamBuffer += (payload.content || '');
+            answerBody.textContent = rawStreamBuffer;
+          } else if (eventName === 'done') {
+            renderQaMetrics(payload.stats, payload.refused, payload.llmCalled, (payload.strippedCitations || []).length, payload);
+            if (payload.refused) {
+              const banner = document.getElementById('qaRefusalBanner');
+              banner.style.display = 'block';
+              banner.textContent = '低分阈值保护生效：' + (payload.refusalReason || '相关度低于阈值，未调用大模型');
+            }
+            const auditParts = [];
+            if (payload.citationFallbackApplied) auditParts.push('已追加白名单兜底参考依据');
+            if ((payload.strippedCitations || []).length > 0) {
+              auditParts.push('拦截未验证引用: ' + payload.strippedCitations.join(', '));
+            }
+            document.getElementById('qaAuditHint').textContent = auditParts.join(' · ') || '流式生成完成并已通过精确行号白名单校验';
+            answerBody.innerHTML = renderAnswerWithClickableCitations(payload.answer, payload.repoId, payload.commitSha);
+
+            const citesBar = document.getElementById('qaCitationsBar');
+            const citations = payload.citations || [];
+            citesBar.innerHTML = citations.length === 0
+              ? ''
+              : '<span class="hint">已验证可跳转引用：</span>' + citations.map(c =>
+                `<button type="button" class="cite-chip" title="${escapeHtml(c.filePath)}:L${c.startLine}-L${c.endLine}" `
+                + `data-repo-id="${Number(payload.repoId)}" data-commit="${escapeHtml(payload.commitSha || '')}" `
+                + `data-file-path="${escapeHtml(c.filePath)}" data-start="${Number(c.startLine)}" data-end="${Number(c.endLine)}">`
+                + `${escapeHtml(c.fileName || c.filePath)}:L${Number(c.startLine)}-L${Number(c.endLine)}</button>`
+              ).join('');
+            renderEvidenceRows(payload.evidences || [], payload.repoId, payload.commitSha);
+            setTimeout(loadTracesAndSummary, 400);
+          } else if (eventName === 'error' || payload.type === 'error') {
+            showAlert('qaAlert', 'err', payload.message || '流式生成发生错误');
+          }
+        }
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showAlert('qaAlert', 'err', err.message);
+      }
+    } finally {
+      streamBtn.disabled = false;
+    }
+  }
+
+  // ===================== 全链路异步 Trace 观测看板 =====================
+  async function loadTracesAndSummary() {
+    const metricsEl = document.getElementById('traceSummaryMetrics');
+    const tbody = document.getElementById('traceTableBody');
+    try {
+      const [summary, traces] = await Promise.all([
+        apiFetch('/api/traces/summary'),
+        apiFetch('/api/traces?limit=15')
+      ]);
+      metricsEl.innerHTML = [
+        `<span class="pill info mono">总观测请求: ${summary.totalRequests ?? 0}</span>`,
+        `<span class="pill warn mono">低分拒答率: ${((summary.refusalRate || 0) * 100).toFixed(1)}% (${summary.refusedCount ?? 0})</span>`,
+        `<span class="pill mono">平均 TTFT: ${summary.avgTtftMs ?? 0}ms</span>`,
+        `<span class="pill mono">平均检索耗时: ${summary.avgRetrievalCostMs ?? 0}ms</span>`,
+        `<span class="pill mono">平均总耗时: ${summary.avgTotalCostMs ?? 0}ms</span>`
+      ].join('');
+
+      if (!traces || traces.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">暂无异步 Trace 记录（执行问答或 PR 审查后将自动采集）</td></tr>';
+        return;
+      }
+      tbody.innerHTML = traces.map(t => `
+        <tr>
+          <td class="mono">
+            <div><strong>${escapeHtml(t.traceId)}</strong></div>
+            <span class="pill purple mono" style="padding:1px 6px;font-size:11px;">${escapeHtml(t.scene)}</span>
+          </td>
+          <td>
+            <div class="mono">${escapeHtml(t.repoKey || '-')}</div>
+            <div class="hint">${escapeHtml((t.question || '').slice(0, 60))}</div>
+          </td>
+          <td>
+            ${t.refused ? '<span class="pill warn mono">REFUSED</span>' : `<span class="pill mono">${escapeHtml(t.status || 'SUCCESS')}</span>`}
+          </td>
+          <td class="mono">V:${t.vectorHits ?? 0} / K:${t.keywordHits ?? 0} / RRF:${t.fusedCandidates ?? 0} / Max:${formatNum(t.maxRerankScore)}</td>
+          <td class="mono">${t.retrievalCostMs ?? 0} / ${t.ttftMs ?? 0} / <strong>${t.totalCostMs ?? 0}ms</strong></td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  bindRefreshButton('refreshTraceBtn', loadTracesAndSummary, '已刷新 Trace 观测看板');
+
+  // ===================== M3：上下文增强型 GitHub PR 智能 Code Review =====================
+  function riskPillHtml(risk) {
+    if (risk === 'HIGH') return '<span class="pill err">HIGH 高风险</span>';
+    if (risk === 'MEDIUM') return '<span class="pill warn">MEDIUM 中风险</span>';
+    if (risk === 'LOW') return '<span class="pill info">LOW 低风险</span>';
+    return '<span class="pill ok">CLEAN 良好</span>';
+  }
+
+  function severityPillHtml(sev) {
+    if (sev === 'P0') return '<span class="pill err mono">P0 阻断合入</span>';
+    if (sev === 'P1') return '<span class="pill warn mono">P1 严重缺陷</span>';
+    return '<span class="pill info mono">P2 规范建议</span>';
+  }
+
+  function renderPrFindings() {
+    const detail = state.currentPrReview;
+    const container = document.getElementById('prFindingList');
+    if (!detail) return;
+    const sevFilter = document.getElementById('prFilterSeverity').value;
+    const dimFilter = document.getElementById('prFilterDimension').value;
+    const list = (detail.findings || []).filter(f =>
+      (!sevFilter || f.severity === sevFilter) && (!dimFilter || f.dimension === dimFilter)
+    );
+    if (list.length === 0) {
+      container.innerHTML = '<div class="empty">当前筛选条件下无缺陷条目</div>';
+      return;
+    }
+    container.innerHTML = list.map(f => {
+      const canJump = Boolean(detail.repoId && detail.indexedCommitSha && f.filePath);
+      const locHtml = f.citationTag
+        ? (canJump
+          ? `<button type="button" class="cite-chip pr-jump-btn" data-repo-id="${Number(detail.repoId)}" data-commit="${escapeHtml(detail.indexedCommitSha)}" data-file-path="${escapeHtml(f.filePath)}" data-start="${Number(f.startLine || 1)}" data-end="${Number(f.endLine || f.startLine || 1)}">${escapeHtml(f.citationTag)}</button>`
+          : `<span class="pill mono">${escapeHtml(f.citationTag)}</span>`)
+        : '';
+      return `
+        <div class="finding-card sev-${escapeHtml(f.severity)}">
+          <div class="finding-head">
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+              ${severityPillHtml(f.severity)}
+              <span class="pill purple">${escapeHtml(f.dimensionLabel || f.dimension)}</span>
+              <strong>${escapeHtml(f.title)}</strong>
+            </div>
+            <div>${locHtml}</div>
+          </div>
+          <div class="finding-body">
+            <p><strong>问题分析：</strong>${escapeHtml(f.evidence)}</p>
+            <p><strong>修复建议：</strong>${escapeHtml(f.suggestion)}</p>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderPrReviewDetail(detail) {
+    state.currentPrReview = detail;
+    const box = document.getElementById('prResultBox');
+    box.classList.add('active');
+    document.getElementById('prResultTitle').textContent = `${detail.repoKey} #${detail.prNumber} · ${detail.prTitle || ''}`;
+
+    const modePill = document.getElementById('prResultModePill');
+    modePill.className = 'pill ' + (detail.contextMode === 'CONTEXT_ENHANCED' ? 'ok' : 'warn') + ' mono';
+    modePill.textContent = detail.contextMode === 'CONTEXT_ENHANCED'
+      ? `CONTEXT_ENHANCED (${detail.contextItemCount || 0} 条上下文)`
+      : 'DIFF_ONLY (未索引库)';
+
+    const riskEl = document.getElementById('prResultRiskPill');
+    riskEl.outerHTML = riskPillHtml(detail.riskLevel).replace('<span ', '<span id="prResultRiskPill" style="margin-left:6px;" ');
+
+    const metricPills = [
+      `<span class="pill mono">作者: ${escapeHtml(detail.prAuthor || '-')}</span>`,
+      `<span class="pill mono">${escapeHtml(detail.headBranch || '-')} → ${escapeHtml(detail.baseBranch || '-')}</span>`,
+      `<span class="pill mono">${detail.changedFileCount || 0} 文件 (+${detail.addedLines || 0} / -${detail.deletedLines || 0})</span>`,
+      `<span class="pill err mono">P0: ${detail.p0Count || 0}</span>`,
+      `<span class="pill warn mono">P1: ${detail.p1Count || 0}</span>`,
+      `<span class="pill info mono">P2: ${detail.p2Count || 0}</span>`,
+      `<span class="pill mono">耗时 ${detail.reviewCostMs || 0}ms</span>`
+    ];
+    if (detail.cacheHit) {
+      metricPills.push(`<span class="pill ok mono" title="相同 Head Commit 与基线索引下零模型消耗复用，勾选「强制重审」可重新执行">缓存复用${detail.reusedFromReviewId ? ' · ' + escapeHtml(detail.reusedFromReviewId) : ''}</span>`);
+    }
+    document.getElementById('prResultMetrics').innerHTML = metricPills.join('');
+
+    document.getElementById('prResultSummary').textContent = detail.summary || '评审已完成。';
+    document.getElementById('prFilterSeverity').value = '';
+    document.getElementById('prFilterDimension').value = '';
+    renderPrFindings();
+
+    document.getElementById('prContextHint').textContent = detail.indexedCommitSha
+      ? `隔离基线 Commit: ${shortSha(detail.indexedCommitSha)}`
+      : '当前仓库未索引，仅基于 PR Diff 评审';
+
+    const ctxTbody = document.getElementById('prContextTableBody');
+    const contexts = detail.contexts || [];
+    if (contexts.length === 0) {
+      ctxTbody.innerHTML = '<tr><td colspan="4" class="empty">本次审查未召回额外上下文（可先在上方索引该仓库以开启调用链与配置增强）</td></tr>';
+    } else {
+      ctxTbody.innerHTML = contexts.map(c => `
+        <tr>
+          <td><span class="pill purple mono">${escapeHtml(c.relationType)}</span></td>
+          <td class="mono">
+            <div><strong>${escapeHtml(c.qualifiedName || c.symbolName)}</strong></div>
+            <div class="hint">${escapeHtml(c.citationTag)}</div>
+          </td>
+          <td class="hint">${escapeHtml(c.reason)}</td>
+          <td style="white-space:nowrap;">
+            ${detail.repoId && detail.indexedCommitSha
+              ? `<button type="button" class="btn-secondary btn-sm pr-jump-btn" data-repo-id="${Number(detail.repoId)}" data-commit="${escapeHtml(detail.indexedCommitSha)}" data-file-path="${escapeHtml(c.filePath)}" data-start="${Number(c.startLine || 1)}" data-end="${Number(c.endLine || c.startLine || 1)}">高亮查看</button>`
+              : '<span class="hint">-</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  async function downloadPrMarkdown(reviewId, status) {
+    clearAlert('prReviewAlert');
+    if (status && status !== 'COMPLETED') {
+      const tip = status === 'FAILED'
+        ? '该 PR 审查执行失败，未生成 Markdown 报告'
+        : `Markdown 报告尚未生成（当前状态：${status}），请等待审查完成后再下载`;
+      showAlert('prReviewAlert', 'err', tip);
+      showToast(tip, 'err');
+      return;
+    }
+    try {
+      const resp = await fetch(`/api/pr-reviews/${encodeURIComponent(reviewId)}/report`);
+      const contentType = (resp.headers.get('Content-Type') || '').toLowerCase();
+      if (!resp.ok || contentType.includes('application/json')) {
+        const json = await resp.json().catch(() => null);
+        const msg = (json && json.message) ? json.message : 'Markdown 报告尚未生成，请等待审查完成后再试';
+        showAlert('prReviewAlert', 'err', msg);
+        showToast(msg, 'err');
+        return;
+      }
+      const markdownText = await resp.text();
+      if (!markdownText || !markdownText.trim()) {
+        const emptyTip = 'Markdown 报告内容为空，尚未生成完成，请稍后重试';
+        showAlert('prReviewAlert', 'err', emptyTip);
+        showToast(emptyTip, 'err');
+        return;
+      }
+      const blob = new Blob([markdownText], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `codepulse-pr-review-${reviewId}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Markdown 报告已开始下载', 'ok');
+    } catch (err) {
+      const errMsg = '导出 Markdown 报告失败：' + (err && err.message ? err.message : '网络异常');
+      showAlert('prReviewAlert', 'err', errMsg);
+      showToast(errMsg, 'err');
+    }
+  }
+
+  function syncPrHistoryToggleButtons() {
+    const activeId = (document.getElementById('prResultBox').classList.contains('active') && state.currentPrReview)
+      ? state.currentPrReview.reviewId
+      : null;
+    document.querySelectorAll('#prHistoryTableBody .pr-detail-toggle-btn').forEach(btn => {
+      const isOpen = activeId && btn.dataset.reviewId === activeId;
+      btn.textContent = isOpen ? '收起详情' : '查看详情';
+    });
+  }
+
+  function closePrDetail() {
+    document.getElementById('prResultBox').classList.remove('active');
+    state.currentPrReview = null;
+    syncPrHistoryToggleButtons();
+  }
+
+  document.getElementById('closePrDetailBtn').addEventListener('click', closePrDetail);
+
+  window.loadPrDetailById = async function(reviewId) {
+    clearAlert('prReviewAlert');
+    const box = document.getElementById('prResultBox');
+    if (box.classList.contains('active') && state.currentPrReview && state.currentPrReview.reviewId === reviewId) {
+      closePrDetail();
+      return;
+    }
+    try {
+      const detail = await apiFetch(`/api/pr-reviews/${encodeURIComponent(reviewId)}`);
+      renderPrReviewDetail(detail);
+      syncPrHistoryToggleButtons();
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      showAlert('prReviewAlert', 'err', err.message);
+    }
+  };
+
+  window.downloadPrReportById = downloadPrMarkdown;
+
+  async function loadPrHistory() {
+    const tbody = document.getElementById('prHistoryTableBody');
+    try {
+      const list = await apiFetch('/api/pr-reviews');
+      if (!list || list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">暂无 PR 审查记录，请在上方输入 GitHub PR URL 开始首次评审</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(item => `
+        <tr>
+          <td>
+            <div><strong>${escapeHtml(item.repoKey)} #${escapeHtml(item.prNumber)}</strong></div>
+            <div class="hint">${escapeHtml(item.prTitle || item.prUrl)}</div>
+          </td>
+          <td class="mono">
+            <div>${escapeHtml(item.contextMode)} (${item.contextItemCount || 0})</div>
+            ${item.cacheHit ? `<span class="pill ok mono" style="margin-top:4px;padding:1px 7px;font-size:11px;" title="零 LLM 消耗复用自 ${escapeHtml(item.reusedFromReviewId || '同提交历史报告')}；勾选「强制重审」可重新调用模型">缓存复用</span>` : ''}
+          </td>
+          <td class="mono">
+            <span class="pill err mono">${item.p0Count || 0}</span>
+            <span class="pill warn mono">${item.p1Count || 0}</span>
+            <span class="pill info mono">${item.p2Count || 0}</span>
+          </td>
+          <td>${riskPillHtml(item.riskLevel)}</td>
+          <td class="mono">${escapeHtml(item.reviewCostMs || 0)}ms</td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn-secondary btn-sm pr-detail-toggle-btn" data-review-id="${escapeHtml(item.reviewId)}" onclick="loadPrDetailById('${escapeHtml(item.reviewId)}')">查看详情</button>
+            <button type="button" class="btn-secondary btn-sm" onclick="downloadPrReportById('${escapeHtml(item.reviewId)}', '${escapeHtml(item.status || '')}')">下载 MD</button>
+          </td>
+        </tr>
+      `).join('');
+      syncPrHistoryToggleButtons();
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  function updatePrProgressUI(ev) {
+    const box = document.getElementById('prProgressBox');
+    box.classList.add('active');
+    document.getElementById('prProgRepoKey').textContent = ev.repoKey || '-';
+    document.getElementById('prProgReviewId').textContent = ev.jobId || '-';
+    document.getElementById('prProgStage').textContent = ev.stage || 'QUEUED';
+    document.getElementById('prProgPercent').textContent = `${ev.progress ?? 0}%`;
+    document.getElementById('prProgMessage').textContent = ev.message || '';
+    const fill = document.getElementById('prProgBarFill');
+    fill.style.width = Math.max(0, Math.min(100, Number(ev.progress || 0))) + '%';
+    fill.className = 'bar-fill' + (ev.stage === 'FAILED' ? ' failed' : '');
+  }
+
+  async function subscribePrReviewSse(reviewId) {
+    if (state.prSseAbortController) {
+      state.prSseAbortController.abort();
+    }
+    const controller = new AbortController();
+    state.prSseAbortController = controller;
+    try {
+      const resp = await fetch(`/api/pr-reviews/${encodeURIComponent(reviewId)}/events`, {
+        headers: { Accept: 'text/event-stream, application/json' },
+        signal: controller.signal
+      });
+      if (!resp.ok || !resp.body) {
+        throw new Error('PR 审查 SSE 订阅建立失败: HTTP ' + resp.status);
+      }
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          const dataLines = frame.split(/\r?\n/)
+            .filter(line => line.startsWith('data:'))
+            .map(line => line.slice(5).trim());
+          if (dataLines.length === 0) continue;
+          try {
+            const ev = JSON.parse(dataLines.join('\n'));
+            updatePrProgressUI(ev);
+            if (ev.stage === 'COMPLETED') {
+              const detail = await apiFetch(`/api/pr-reviews/${encodeURIComponent(reviewId)}`);
+              const doneTip = detail.cacheHit
+                ? `PR #${detail.prNumber} 命中同提交历史报告零消耗复用（如需重新调用模型请勾选「强制重审」）：P0(${detail.p0Count}) / P1(${detail.p1Count}) / P2(${detail.p2Count})`
+                : `PR #${detail.prNumber} 审查完成：检出 P0(${detail.p0Count}) / P1(${detail.p1Count}) / P2(${detail.p2Count})`;
+              showAlert('prReviewAlert', 'ok', doneTip);
+              renderPrReviewDetail(detail);
+              await Promise.all([loadRepos(), loadPrHistory(), loadTracesAndSummary()]);
+            } else if (ev.stage === 'FAILED') {
+              showAlert('prReviewAlert', 'err', 'PR 审查失败：' + (ev.message || '未知错误'));
+              await loadPrHistory();
+            }
+          } catch {
+            // 忽略非 JSON 心跳行
+          }
+        }
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showAlert('prReviewAlert', 'err', 'PR 审查实时进度连接中断：' + err.message);
+      }
+    }
+  }
+
+  document.getElementById('prReviewForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlert('prReviewAlert');
+    const prUrl = document.getElementById('prUrlInput').value.trim();
+    const force = document.getElementById('prForceCheckbox').checked;
+    const btn = document.getElementById('submitPrReviewBtn');
+    btn.disabled = true;
+    btn.textContent = '正在投递异步审查任务...';
+    try {
+      const accepted = await apiFetch('/api/pr-reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prUrl, force })
+      });
+      refreshAuthSession();
+      showAlert('prReviewAlert', 'ok', `已受理 PR #${accepted.prNumber} 异步审查任务（${accepted.reviewId}），正在通过 SSE 实时接收进度...`);
+      updatePrProgressUI({
+        jobId: accepted.reviewId,
+        repoKey: accepted.repoKey,
+        stage: accepted.status || 'QUEUED',
+        progress: 5,
+        message: accepted.summary || '任务已入队，等待 RocketMQ 异步消费...'
+      });
+      await loadPrHistory();
+      subscribePrReviewSse(accepted.reviewId);
+    } catch (err) {
+      showAlert('prReviewAlert', 'err', err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '提交异步智能审查（202）';
+    }
+  });
+
+  document.getElementById('followUpQaFromPrBtn').addEventListener('click', () => {
+    if (state.currentPrReview && state.currentPrReview.repoId) {
+      focusQaRepo(state.currentPrReview.repoId);
+    } else {
+      switchTab('qa');
+      document.getElementById('qaPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+
+  document.getElementById('downloadPrReportBtn').addEventListener('click', () => {
+    if (state.currentPrReview && state.currentPrReview.reviewId) {
+      downloadPrMarkdown(state.currentPrReview.reviewId, state.currentPrReview.status);
+    }
+  });
+  document.getElementById('prFilterSeverity').addEventListener('change', renderPrFindings);
+  document.getElementById('prFilterDimension').addEventListener('change', renderPrFindings);
+  bindRefreshButton('refreshPrHistoryBtn', loadPrHistory, '已刷新 PR 审查历史');
+  document.getElementById('prResultBox').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pr-jump-btn');
+    if (!btn) return;
+    const repoId = Number(btn.dataset.repoId);
+    const filePath = btn.dataset.filePath;
+    const startLine = Number(btn.dataset.start || 1);
+    const endLine = Number(btn.dataset.end || startLine);
+    const commitSha = btn.dataset.commit || '';
+    if (repoId && filePath) {
+      openHighlightedSource(repoId, filePath, startLine, endLine, commitSha);
+    }
+  });
+
+  async function loadSymbols() {
+    if (!state.selectedRepoId) return;
+    const tbody = document.getElementById('symbolTableBody');
+    const lang = document.getElementById('filterLanguage').value;
+    const type = document.getElementById('filterSymbolType').value;
+    const kw = document.getElementById('filterKeyword').value.trim();
+
+    const params = new URLSearchParams({
+      page: String(state.page),
+      size: String(state.size)
+    });
+    if (lang) params.set('language', lang);
+    if (type) params.set('symbolType', type);
+    if (kw) params.set('keyword', kw);
+
+    try {
+      const data = await apiFetch(`/api/repos/${state.selectedRepoId}/symbols?${params.toString()}`);
+      state.total = data.total || 0;
+      state.symbols = data.items || [];
+      state.selectedRepoCommit = data.commitSha || '';
+
+      document.getElementById('symbolScopeHint').textContent =
+        `隔离作用域：repoId=${data.repoId} (${data.repoKey}) · commitSha=${data.commitSha || '未就绪'}`;
+      document.getElementById('symbolTotalBadge').textContent = `${state.total} 条符号`;
+
+      const chipsEl = document.getElementById('langChips');
+      const stats = data.languageStats || {};
+      const keys = Object.keys(stats);
+      chipsEl.innerHTML = keys.length === 0
+        ? ''
+        : keys.map(k => `<span class="pill info mono">${escapeHtml(k)}: ${escapeHtml(stats[k])}</span>`).join('');
+
+      if (state.symbols.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">当前筛选条件下无匹配符号切片</td></tr>';
+      } else {
+        tbody.innerHTML = state.symbols.map((s, idx) => {
+          const annTags = (s.annotations || []).map(a => `<span class="tag">${escapeHtml(a)}</span>`).join('');
+          const callTags = (s.calledSymbols || []).slice(0, 8).map(c => `<span class="tag call">→ ${escapeHtml(c)}</span>`).join('');
+          const moreCalls = (s.calledSymbols || []).length > 8
+            ? `<span class="tag call">+${(s.calledSymbols.length - 8)}</span>` : '';
+          return `
+            <tr>
+              <td>
+                <span class="pill purple mono">${escapeHtml(s.symbolType)}</span>
+                <div class="hint mono" style="margin-top:4px;">${escapeHtml(s.language)}</div>
+              </td>
+              <td>
+                <div class="mono"><strong>${escapeHtml(s.symbolName)}</strong></div>
+                <div class="hint mono">${escapeHtml(s.qualifiedName)}</div>
+                <div class="hint mono" style="margin-top:3px; color:#cbd5e1;">${escapeHtml(s.signature)}</div>
+              </td>
+              <td class="mono" style="white-space: nowrap;">
+                <div>${escapeHtml(s.filePath)}</div>
+                <span class="pill info mono" style="margin-top:4px;">L${escapeHtml(s.startLine)}-L${escapeHtml(s.endLine)}</span>
+              </td>
+              <td>
+                ${annTags ? `<div class="tag-list">${annTags}</div>` : ''}
+                ${callTags ? `<div class="tag-list">${callTags}${moreCalls}</div>` : ''}
+                ${!annTags && !callTags ? '<span class="hint">-</span>' : ''}
+              </td>
+              <td style="white-space: nowrap;">
+                <button class="btn-secondary btn-sm" onclick="openSymbolContext(${idx})">上下文高亮</button>
+                <button class="btn-secondary btn-sm" onclick="openCodeModal(${idx})">切片原文</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const maxPage = Math.max(1, Math.ceil(state.total / state.size));
+      document.getElementById('pageInfo').textContent = `第 ${state.page} / ${maxPage} 页（共 ${state.total} 条）`;
+      document.getElementById('prevPageBtn').disabled = state.page <= 1;
+      document.getElementById('nextPageBtn').disabled = state.page >= maxPage;
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty">${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
+  window.openSymbolContext = function(idx) {
+    const sym = state.symbols[idx];
+    if (!sym || !state.selectedRepoId) return;
+    openHighlightedSource(state.selectedRepoId, sym.filePath, sym.startLine, sym.endLine, state.selectedRepoCommit);
+  };
+
+  window.openCodeModal = function(idx) {
+    const sym = state.symbols[idx];
+    if (!sym) return;
+    document.getElementById('modalTitle').textContent = `${sym.filePath}:L${sym.startLine}-L${sym.endLine}`;
+    document.getElementById('modalSubtitle').textContent = `${sym.symbolType} · ${sym.qualifiedName}`;
+    const originEl = document.getElementById('modalOriginPill');
+    originEl.style.display = 'inline-flex';
+    originEl.className = 'pill info mono';
+    originEl.textContent = 'AST_CHUNK';
+    const lines = (sym.content || '').split('\n');
+    const startLine = Number(sym.startLine || 1);
+    document.getElementById('modalCode').innerHTML = lines.map((line, i) =>
+      `<div class="code-line"><span class="ln">${startLine + i}</span><span class="lc">${escapeHtml(line)}</span></div>`
+    ).join('');
+    document.getElementById('codeModal').classList.add('open');
+  };
+
+  document.getElementById('closeModalBtn').addEventListener('click', () => {
+    document.getElementById('codeModal').classList.remove('open');
+  });
+  document.getElementById('codeModal').addEventListener('click', (e) => {
+    if (e.target.id === 'codeModal') {
+      document.getElementById('codeModal').classList.remove('open');
+    }
+  });
+
+  function updateProgressUI(ev) {
+    const box = document.getElementById('progressBox');
+    box.classList.add('active');
+    document.getElementById('progRepoKey').textContent = ev.repoKey || '-';
+    document.getElementById('progJobId').textContent = ev.jobId || '-';
+    document.getElementById('progCommit').textContent = 'Commit: ' + shortSha(ev.commitSha);
+    document.getElementById('progPercent').textContent = `${ev.progress ?? 0}%`;
+    document.getElementById('progMessage').textContent = ev.message || '';
+
+    if (ev.indexedFileCount != null || ev.indexedChunkCount != null) {
+      document.getElementById('progStats').textContent =
+        `已解析 ${ev.indexedFileCount ?? 0} 文件 · ${ev.indexedChunkCount ?? 0} 符号`;
+    }
+
+    const fill = document.getElementById('progBarFill');
+    fill.style.width = Math.max(0, Math.min(100, Number(ev.progress || 0))) + '%';
+    fill.className = 'bar-fill' + (ev.stage === 'FAILED' ? ' failed' : '');
+
+    const activeIdx = STAGE_ORDER.indexOf(ev.stage);
+    document.querySelectorAll('#stageStepper .stage-step').forEach(stepEl => {
+      const stage = stepEl.dataset.stage;
+      const idx = STAGE_ORDER.indexOf(stage);
+      stepEl.className = 'stage-step';
+      if (ev.stage === 'FAILED') {
+        if (idx === 0) stepEl.classList.add('failed');
+      } else if (ev.stage === 'COMPLETED' || (activeIdx >= 0 && idx < activeIdx)) {
+        stepEl.classList.add('done');
+      } else if (idx === activeIdx) {
+        stepEl.classList.add('current');
+      }
+    });
+
+    const logEl = document.getElementById('eventLog');
+    const timeStr = new Date().toLocaleTimeString();
+    const row = document.createElement('div');
+    row.textContent = `[${timeStr}] [${ev.stage}] (${ev.progress ?? 0}%) ${ev.message || ''}`;
+    logEl.appendChild(row);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  async function subscribeJobSse(jobId, repoId) {
+    if (state.sseAbortController) {
+      state.sseAbortController.abort();
+    }
+    const controller = new AbortController();
+    state.sseAbortController = controller;
+
+    try {
+      const resp = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/events`, {
+        headers: { Accept: 'text/event-stream' },
+        signal: controller.signal
+      });
+      if (!resp.ok || !resp.body) {
+        throw new Error('SSE 订阅建立失败: HTTP ' + resp.status);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || '';
+
+        for (const frame of frames) {
+          const dataLines = frame
+            .split(/\r?\n/)
+            .filter(line => line.startsWith('data:'))
+            .map(line => line.slice(5).trim());
+          if (dataLines.length === 0) continue;
+          try {
+            const eventObj = JSON.parse(dataLines.join('\n'));
+            updateProgressUI(eventObj);
+            if (eventObj.stage === 'COMPLETED') {
+              await loadRepos();
+              if (eventObj.repoId || repoId) {
+                selectRepo(eventObj.repoId || repoId);
+              }
+            } else if (eventObj.stage === 'FAILED') {
+              await loadRepos();
+            }
+          } catch {
+            // 忽略非 JSON 心跳行
+          }
+        }
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        showAlert('submitAlert', 'err', '实时进度连接中断：' + err.message);
+      }
+    }
+  }
+
+  document.getElementById('indexForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlert('submitAlert');
+    const btn = document.getElementById('submitIndexBtn');
+    const repoUrl = document.getElementById('repoUrlInput').value.trim();
+    const branch = document.getElementById('branchInput').value.trim();
+    const force = document.getElementById('forceCheckbox').checked;
+
+    btn.disabled = true;
+    try {
+      const data = await apiFetch('/api/repos/index', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repoUrl, branch: branch || null, force })
+      });
+      document.getElementById('eventLog').innerHTML = '';
+      document.getElementById('progStats').textContent = '';
+
+      if (data.alreadyIndexed) {
+        showAlert('submitAlert', 'ok', data.message);
+        updateProgressUI({
+          jobId: data.jobId || 'reuse',
+          repoId: data.repoId,
+          repoKey: data.repoKey,
+          commitSha: data.commitSha,
+          stage: 'COMPLETED',
+          progress: 100,
+          message: data.message
+        });
+        await loadRepos();
+        selectRepo(data.repoId);
+      } else {
+        showAlert('submitAlert', 'ok', `已受理异步索引任务 ${data.jobId}，正在通过 SSE 实时接收进度...`);
+        updateProgressUI({
+          jobId: data.jobId,
+          repoId: data.repoId,
+          repoKey: data.repoKey,
+          commitSha: data.commitSha,
+          stage: data.stage,
+          progress: data.progress,
+          message: data.message
+        });
+        await loadRepos();
+        subscribeJobSse(data.jobId, data.repoId);
+      }
+    } catch (err) {
+      showAlert('submitAlert', 'err', err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  bindRefreshButton('refreshReposBtn', loadRepos, '已刷新已接入仓库列表');
+  document.getElementById('searchSymbolsBtn').addEventListener('click', () => {
+    state.page = 1;
+    loadSymbols();
+  });
+  document.getElementById('prevPageBtn').addEventListener('click', () => {
+    if (state.page > 1) {
+      state.page--;
+      loadSymbols();
+    }
+  });
+  document.getElementById('nextPageBtn').addEventListener('click', () => {
+    state.page++;
+    loadSymbols();
+  });
+
+  document.getElementById('authTabLogin').addEventListener('click', () => setAuthMode('login'));
+  document.getElementById('authTabRegister').addEventListener('click', () => setAuthMode('register'));
+  document.getElementById('openAuthModalBtn').addEventListener('click', () => openAuthModal(''));
+  document.getElementById('logoutBtn').addEventListener('click', async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } finally {
+      await refreshAuthSession();
+      showToast('已退出登录', 'ok');
+      openAuthModal('已安全退出登录，请重新登录以继续使用');
+    }
+  });
+  document.getElementById('authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearAlert('authModalAlert');
+    const btn = document.getElementById('authSubmitBtn');
+    const username = document.getElementById('authUsernameInput').value.trim();
+    const password = document.getElementById('authPasswordInput').value;
+    const displayName = document.getElementById('authDisplayNameInput').value.trim();
+    const isReg = state.authMode === 'register';
+    const endpoint = isReg ? '/api/auth/register' : '/api/auth/login';
+    const payload = isReg ? { username, password, displayName: displayName || null } : { username, password };
+
+    btn.disabled = true;
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const json = await resp.json().catch(() => null);
+      if (!resp.ok || !json || json.code !== 200) {
+        throw new Error((json && json.message) ? json.message : ('认证失败: HTTP ' + resp.status));
+      }
+      renderAuthHeader(json.data);
+      document.getElementById('authPasswordInput').value = '';
+      closeAuthModal();
+      showToast(isReg ? '注册成功，已自动登录' : '登录成功', 'ok');
+      await loadDashboard();
+    } catch (err) {
+      showAlert('authModalAlert', 'err', err.message || '认证失败');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  (async function bootstrapApp() {
+    const session = await refreshAuthSession();
+    if (session && session.authEnabled && !session.authenticated) {
+      openAuthModal('');
+      return;
+    }
+    await loadDashboard();
+  })();
+</script>
+</body>
+</html>

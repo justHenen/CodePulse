@@ -1,0 +1,66 @@
+diff --git a/gson/src/main/java/com/google/gson/Gson.java b/gson/src/main/java/com/google/gson/Gson.java
+index dfc9ebd..5feebb7 100644
+--- a/gson/src/main/java/com/google/gson/Gson.java
++++ b/gson/src/main/java/com/google/gson/Gson.java
+@@ -588,7 +588,7 @@ public final class Gson {
+    * @see #toJson(Object)
+    */
+   public String toJson(Object src, Type typeOfSrc) {
+-    StringBuilder writer = new StringBuilder();
++    StringBuilder writer = JsonElement.newJsonStringBuilder();
+     toJson(src, typeOfSrc, writer);
+     return writer.toString();
+   }
+@@ -706,7 +706,7 @@ public final class Gson {
+    * @since 1.4
+    */
+   public String toJson(JsonElement jsonElement) {
+-    StringBuilder writer = new StringBuilder();
++    StringBuilder writer = JsonElement.newJsonStringBuilder();
+     toJson(jsonElement, writer);
+     return writer.toString();
+   }
+diff --git a/gson/src/main/java/com/google/gson/JsonElement.java b/gson/src/main/java/com/google/gson/JsonElement.java
+index 127b960..f2179be 100644
+--- a/gson/src/main/java/com/google/gson/JsonElement.java
++++ b/gson/src/main/java/com/google/gson/JsonElement.java
+@@ -94,6 +94,8 @@ import java.math.BigInteger;
+  * @author Joel Leitch
+  */
+ public abstract class JsonElement {
++  private static final int DEFAULT_JSON_BUFFER_SIZE = 256;
++
+   /**
+    * @deprecated Creating custom {@code JsonElement} subclasses is highly discouraged and can lead
+    *     to undefined behavior.<br>
+@@ -420,7 +422,7 @@ public abstract class JsonElement {
+   @Override
+   public String toString() {
+     try {
+-      StringBuilder stringBuilder = new StringBuilder();
++      StringBuilder stringBuilder = newJsonStringBuilder();
+       JsonWriter jsonWriter = new JsonWriter(Streams.writerForAppendable(stringBuilder));
+       // Make writer lenient because toString() must not fail, even if for example JsonPrimitive
+       // contains NaN
+@@ -431,4 +433,8 @@ public abstract class JsonElement {
+       throw new AssertionError(e);
+     }
+   }
++
++  static StringBuilder newJsonStringBuilder() {
++    return new StringBuilder(DEFAULT_JSON_BUFFER_SIZE);
++  }
+ }
+diff --git a/gson/src/main/java/com/google/gson/TypeAdapter.java b/gson/src/main/java/com/google/gson/TypeAdapter.java
+index 0c21c78..1ab7c05 100644
+--- a/gson/src/main/java/com/google/gson/TypeAdapter.java
++++ b/gson/src/main/java/com/google/gson/TypeAdapter.java
+@@ -158,7 +158,7 @@ public abstract class TypeAdapter<T> {
+    * @since 2.2
+    */
+   public final String toJson(T value) {
+-    StringBuilder stringBuilder = new StringBuilder();
++    StringBuilder stringBuilder = JsonElement.newJsonStringBuilder();
+     try {
+       toJson(Streams.writerForAppendable(stringBuilder), value);
+     } catch (IOException e) {

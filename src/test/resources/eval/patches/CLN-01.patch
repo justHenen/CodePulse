@@ -1,0 +1,16 @@
+diff --git a/src/main/java/org/springframework/samples/petclinic/vet/VetController.java b/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+index 89ad9bc..867d0b5 100644
+--- a/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
++++ b/src/main/java/org/springframework/samples/petclinic/vet/VetController.java
+@@ -43,11 +43,7 @@ class VetController {
+ 
+ 	@GetMapping("/vets.html")
+ 	public String showVetList(@RequestParam(defaultValue = "1") int page, Model model) {
+-		// Here we are returning an object of type 'Vets' rather than a collection of Vet
+-		// objects so it is simpler for Object-Xml mapping
+-		Vets vets = new Vets();
+ 		Page<Vet> paginated = findPaginated(page);
+-		vets.getVetList().addAll(paginated.toList());
+ 		return addPaginationModel(page, paginated, model);
+ 	}
+ 

@@ -1,0 +1,69 @@
+diff --git a/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/AbstractCircuitBreakerMetrics.java b/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/AbstractCircuitBreakerMetrics.java
+index 649688f0..f9b5fbc6 100644
+--- a/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/AbstractCircuitBreakerMetrics.java
++++ b/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/AbstractCircuitBreakerMetrics.java
+@@ -130,7 +130,7 @@ abstract class AbstractCircuitBreakerMetrics extends AbstractMetrics {
+             .tags(customTags)
+             .register(meterRegistry);
+ 
+-        Counter notPermittedCalls = Counter.builder(names.getCallsMetricName())
++        Counter notPermittedCalls = Counter.builder(names.getNotPermittedCallsMetricName())
+             .description("Total number of not permitted calls")
+             .tag(TagNames.NAME, circuitBreaker.getName())
+             .tag(TagNames.KIND, KIND_NOT_PERMITTED)
+diff --git a/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/CircuitBreakerMetricNames.java b/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/CircuitBreakerMetricNames.java
+index 6eaf9155..33743d55 100644
+--- a/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/CircuitBreakerMetricNames.java
++++ b/resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/CircuitBreakerMetricNames.java
+@@ -7,6 +7,7 @@ public class CircuitBreakerMetricNames {
+     private static final String DEFAULT_PREFIX = "resilience4j.circuitbreaker";
+ 
+     public static final String DEFAULT_CIRCUIT_BREAKER_CALLS = DEFAULT_PREFIX + ".calls";
++    public static final String DEFAULT_CIRCUIT_BREAKER_NOT_PERMITTED_CALLS = DEFAULT_PREFIX + "not.permitted.calls";
+     public static final String DEFAULT_CIRCUIT_BREAKER_STATE = DEFAULT_PREFIX + ".state";
+     public static final String DEFAULT_CIRCUIT_BREAKER_BUFFERED_CALLS =
+         DEFAULT_PREFIX + ".buffered.calls";
+@@ -17,6 +18,7 @@ public class CircuitBreakerMetricNames {
+     public static final String DEFAULT_CIRCUIT_BREAKER_SLOW_CALL_RATE =
+         DEFAULT_PREFIX + ".slow.call.rate";
+     private String callsMetricName = DEFAULT_CIRCUIT_BREAKER_CALLS;
++    private String notPermittedCallsMetricName = DEFAULT_CIRCUIT_BREAKER_NOT_PERMITTED_CALLS;
+     private String stateMetricName = DEFAULT_CIRCUIT_BREAKER_STATE;
+     private String bufferedCallsMetricName = DEFAULT_CIRCUIT_BREAKER_BUFFERED_CALLS;
+     private String slowCallsMetricName = DEFAULT_CIRCUIT_BREAKER_SLOW_CALLS;
+@@ -55,6 +57,16 @@ public class CircuitBreakerMetricNames {
+         return callsMetricName;
+     }
+ 
++    /**
++     * Returns the metric name for circuit breaker not permitted calls, defaults to {@value
++     * DEFAULT_CIRCUIT_BREAKER_NOT_PERMITTED_CALLS}.
++     *
++     * @return The circuit breaker not permitted calls metric name.
++     */
++    public String getNotPermittedCallsMetricName() {
++        return notPermittedCallsMetricName;
++    }
++
+     /**
+      * Returns the metric name for currently buffered calls, defaults to {@value
+      * DEFAULT_CIRCUIT_BREAKER_BUFFERED_CALLS}.
+@@ -123,6 +135,18 @@ public class CircuitBreakerMetricNames {
+             return this;
+         }
+ 
++        /**
++         * Overrides the default metric name {@value CircuitBreakerMetricNames#DEFAULT_CIRCUIT_BREAKER_NOT_PERMITTED_CALLS}
++         * with a given one.
++         *
++         * @param notPermittedCallsMetricName The not permitted calls metric name.
++         * @return The builder.
++         */
++        public Builder notPermittedCallsMetricName(String notPermittedCallsMetricName) {
++            metricNames.notPermittedCallsMetricName = requireNonNull(notPermittedCallsMetricName);
++            return this;
++        }
++
+         /**
+          * Overrides the default metric name {@value CircuitBreakerMetricNames#DEFAULT_CIRCUIT_BREAKER_STATE}
+          * with a given one.

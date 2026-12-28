@@ -1,0 +1,52 @@
+# CodePulse 独立中间件编排（MySQL 8 + Redis 7 + Qdrant 三件套，WSL2 / Linux / macOS 通用）
+# 统一采用 Docker 命名卷规避 Windows NTFS /mnt/d 挂载权限问题，端口默认与常见开发栈错开防冲突
+
+services:
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "127.0.0.1:${CODEPULSE_MYSQL_PORT:-3308}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: codepulse
+      MYSQL_USER: ${DB_USERNAME:-codepulse}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      TZ: Asia/Shanghai
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - codepulse-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:${CODEPULSE_REDIS_PORT:-6380}:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - codepulse-redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.18.2
+    ports:
+      - "127.0.0.1:${CODEPULSE_QDRANT_PORT:-6335}:6333"
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY is required}
+    volumes:
+      - codepulse-qdrant-data:/qdrant/storage
+
+volumes:
+  codepulse-mysql-data:
+  codepulse-redis-data:
+  codepulse-qdrant-data:

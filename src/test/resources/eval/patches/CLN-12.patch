@@ -1,0 +1,38 @@
+diff --git a/src/main/java/com/zaxxer/hikari/pool/HikariPool.java b/src/main/java/com/zaxxer/hikari/pool/HikariPool.java
+index 0771205..61ec83f 100644
+--- a/src/main/java/com/zaxxer/hikari/pool/HikariPool.java
++++ b/src/main/java/com/zaxxer/hikari/pool/HikariPool.java
+@@ -402,9 +402,9 @@ public final class HikariPool extends PoolBase implements HikariPoolMXBean, IBag
+    void logPoolState(String... prefix)
+    {
+       if (logger.isDebugEnabled()) {
+-         logger.debug("{} - {}stats (total={}, active={}, idle={}, waiting={})",
++         logger.debug("{} - {}stats (total={}/{}, idle={}/{}, active={}, waiting={})",
+                       poolName, (prefix.length > 0 ? prefix[0] : ""),
+-                      getTotalConnections(), getActiveConnections(), getIdleConnections(), getThreadsAwaitingConnection());
++                      getTotalConnections(), config.getMaximumPoolSize(), getIdleConnections(), config.getMinimumIdle(), getActiveConnections(), getThreadsAwaitingConnection());
+       }
+    }
+ 
+@@ -740,8 +740,6 @@ public final class HikariPool extends PoolBase implements HikariPoolMXBean, IBag
+          finally {
+             if (added && loggingPrefix != null)
+                logPoolState(loggingPrefix);
+-            else
+-               logPoolState("Connection not added, ");
+          }
+ 
+          // Pool is suspended, shutdown, or at max size
+diff --git a/src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java b/src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java
+index 95dab9e..971cb8d 100644
+--- a/src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java
++++ b/src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java
+@@ -45,7 +45,7 @@ import static java.util.concurrent.locks.LockSupport.parkNanos;
+  * ThreadLocal lists can be "stolen" when the borrowing thread has none
+  * of its own.  It is a "lock-less" implementation using a specialized
+  * AbstractQueuedLongSynchronizer to manage cross-thread signaling.
+- *
++ * <p>
+  * Note that items that are "borrowed" from the bag are not actually
+  * removed from any collection, so garbage collection will not occur
+  * even if the reference is abandoned.  Thus care must be taken to

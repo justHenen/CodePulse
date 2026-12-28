@@ -1,0 +1,31 @@
+diff --git a/src/main/java/org/apache/commons/io/filefilter/NotFileFilter.java b/src/main/java/org/apache/commons/io/filefilter/NotFileFilter.java
+index d6b776b..be69120 100644
+--- a/src/main/java/org/apache/commons/io/filefilter/NotFileFilter.java
++++ b/src/main/java/org/apache/commons/io/filefilter/NotFileFilter.java
+@@ -47,8 +47,7 @@ public class NotFileFilter extends AbstractFileFilter implements Serializable {
+      * @throws NullPointerException if the filter is null.
+      */
+     public NotFileFilter(final IOFileFilter filter) {
+-        Objects.requireNonNull(filter, "filter");
+-        this.filter = filter;
++        this.filter = Objects.requireNonNull(filter, "filter");
+     }
+ 
+     /**
+@@ -87,6 +86,16 @@ public FileVisitResult accept(final Path file, final BasicFileAttributes attribu
+         return not(filter.accept(file, attributes));
+     }
+ 
++    /**
++     * Gets the filter being negated.
++     *
++     * @return The wrapped filter.
++     * @since 2.23.0
++     */
++    public IOFileFilter getFileFilter() {
++        return filter;
++    }
++
+     private FileVisitResult not(final FileVisitResult accept) {
+         return accept == FileVisitResult.CONTINUE ? FileVisitResult.TERMINATE : FileVisitResult.CONTINUE;
+     }

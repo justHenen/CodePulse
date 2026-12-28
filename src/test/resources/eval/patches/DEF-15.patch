@@ -1,0 +1,48 @@
+diff --git a/src/main/java/org/apache/ibatis/builder/annotation/MapperAnnotationBuilder.java b/src/main/java/org/apache/ibatis/builder/annotation/MapperAnnotationBuilder.java
+index 578d594a..b7db33db 100644
+--- a/src/main/java/org/apache/ibatis/builder/annotation/MapperAnnotationBuilder.java
++++ b/src/main/java/org/apache/ibatis/builder/annotation/MapperAnnotationBuilder.java
+@@ -476,7 +476,7 @@ public class MapperAnnotationBuilder {
+         return buildSqlSourceFromStrings(strings, parameterType, languageDriver);
+       } else if (sqlProviderAnnotationType != null) {
+         Annotation sqlProviderAnnotation = method.getAnnotation(sqlProviderAnnotationType);
+-        return new ProviderSqlSource(assistant.getConfiguration(), sqlProviderAnnotation, type, method, languageDriver);
++        return new ProviderSqlSource(assistant.getConfiguration(), sqlProviderAnnotation, type, method);
+       }
+       return null;
+     } catch (Exception e) {
+diff --git a/src/main/java/org/apache/ibatis/builder/annotation/ProviderSqlSource.java b/src/main/java/org/apache/ibatis/builder/annotation/ProviderSqlSource.java
+index 6b2bf76c..88b88982 100644
+--- a/src/main/java/org/apache/ibatis/builder/annotation/ProviderSqlSource.java
++++ b/src/main/java/org/apache/ibatis/builder/annotation/ProviderSqlSource.java
+@@ -17,9 +17,9 @@ package org.apache.ibatis.builder.annotation;
+ 
+ import java.lang.reflect.Method;
+ import java.lang.reflect.Modifier;
+-import java.util.HashMap;
+ import java.util.Map;
+ 
++import org.apache.ibatis.annotations.Lang;
+ import org.apache.ibatis.builder.BuilderException;
+ import org.apache.ibatis.mapping.BoundSql;
+ import org.apache.ibatis.mapping.SqlSource;
+@@ -55,17 +55,11 @@ public class ProviderSqlSource implements SqlSource {
+    * @since 3.4.5
+    */
+   public ProviderSqlSource(Configuration configuration, Object provider, Class<?> mapperType, Method mapperMethod) {
+-    this(configuration, provider, mapperType, mapperMethod, configuration.getDefaultScriptingLanguageInstance());
+-  }
+-
+-  /**
+-   * @since 3.4.6
+-   */
+-  public ProviderSqlSource(Configuration configuration, Object provider, Class<?> mapperType, Method mapperMethod, LanguageDriver languageDriver) {
+     String providerMethodName;
+     try {
+       this.configuration = configuration;
+-      this.languageDriver = languageDriver;
++      Lang lang = mapperMethod.getAnnotation(Lang.class);
++      this.languageDriver = configuration.getLanguageRegistry().getDriver(lang == null ? configuration.getLanguageRegistry().getDefaultDriverClass() : lang.value());
+       this.providerType = (Class<?>) provider.getClass().getMethod("type").invoke(provider);
+       providerMethodName = (String) provider.getClass().getMethod("method").invoke(provider);
+ 

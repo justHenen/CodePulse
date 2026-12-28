@@ -1,0 +1,17 @@
+diff --git a/gson/src/main/java/com/google/gson/JsonPrimitive.java b/gson/src/main/java/com/google/gson/JsonPrimitive.java
+index 51e03be..ac49270 100644
+--- a/gson/src/main/java/com/google/gson/JsonPrimitive.java
++++ b/gson/src/main/java/com/google/gson/JsonPrimitive.java
+@@ -296,11 +296,7 @@ public final class JsonPrimitive extends JsonElement {
+    */
+   private static int hashOfDoubleValue(double doubleValue) {
+     long longValue = (long) doubleValue;
+-    if (doubleValue == longValue) {
+-      return (int) (longValue ^ (longValue >>> 32));
+-    }
+-    long bits = Double.doubleToLongBits(doubleValue);
+-    return (int) (bits ^ (bits >>> 32));
++    return (doubleValue == longValue) ? Long.hashCode(longValue) : Double.hashCode(doubleValue);
+   }
+ 
+   /**

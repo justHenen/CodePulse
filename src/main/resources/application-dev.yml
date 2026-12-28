@@ -1,0 +1,111 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3308/codepulse?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:codepulse}
+    password: ${DB_PASSWORD:}
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6380}
+      database: ${REDIS_DATABASE:0}
+      password: ${REDIS_PASSWORD:}
+      timeout: 3000ms
+  mvc:
+    async:
+      request-timeout: 300000
+
+ai:
+  siliconflow:
+    api-key: ${SILICONFLOW_API_KEY:}
+    base-url: ${SILICONFLOW_BASE_URL:https://api.siliconflow.cn/v1}
+    chat-model: ${LLM_CHAT_MODEL:deepseek-ai/DeepSeek-V4.1-Flash}
+    embedding-model: ${EMBEDDING_MODEL:BAAI/bge-m3}
+    rerank-model: ${RERANK_MODEL:BAAI/bge-reranker-v2-m3}
+    timeout-seconds: ${LLM_TIMEOUT_SECONDS:120}
+    embedding-batch-size: ${EMBEDDING_BATCH_SIZE:16}
+    embedding-max-chars: ${EMBEDDING_MAX_CHARS:4000}
+    return-thinking: ${LLM_RETURN_THINKING:true}
+    send-thinking: ${LLM_SEND_THINKING:true}
+    enable-thinking: ${LLM_ENABLE_THINKING:}
+    thinking-budget: ${LLM_THINKING_BUDGET:}
+    stream-enable-thinking: ${LLM_STREAM_ENABLE_THINKING:false}
+  qdrant:
+    url: ${QDRANT_URL:http://127.0.0.1:6335}
+    api-key: ${QDRANT_API_KEY:}
+    collection: ${QDRANT_COLLECTION:codepulse_code_chunks}
+  retrieval:
+    vector-top-k: ${RETRIEVAL_VECTOR_TOP_K:20}
+    keyword-top-k: ${RETRIEVAL_KEYWORD_TOP_K:20}
+    rrf-k: ${RETRIEVAL_RRF_K:60}
+    rerank-candidate-limit: ${RETRIEVAL_RERANK_CANDIDATE_LIMIT:15}
+    final-top-k: ${RETRIEVAL_FINAL_TOP_K:6}
+    min-rerank-score: ${RETRIEVAL_MIN_RERANK_SCORE:0.05}
+    min-vector-score: ${RETRIEVAL_MIN_VECTOR_SCORE:0.40}
+    rerank-endpoint: ${SILICONFLOW_RERANK_ENDPOINT:}
+    rerank-max-doc-chars: ${RETRIEVAL_RERANK_MAX_DOC_CHARS:2500}
+    llm-context-max-chars: ${RETRIEVAL_LLM_CONTEXT_MAX_CHARS:3500}
+
+codepulse:
+  name: CodePulse
+  version: 0.1.0-M4
+  workspace-dir: ${CODEPULSE_WORKSPACE_DIR:./work/repos}
+  github:
+    api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+    token: ${GITHUB_TOKEN:}
+    clone-timeout-seconds: ${GITHUB_CLONE_TIMEOUT_SECONDS:120}
+    max-files: ${CODEPULSE_MAX_INDEX_FILES:2000}
+    max-file-size-bytes: ${CODEPULSE_MAX_FILE_SIZE_BYTES:524288}
+    proxy-url: ${GITHUB_PROXY_URL:}
+  hosting:
+    allowed-hosts:
+      - host: ${HOSTING_DEFAULT_HOST:github.com}
+        platform: github
+        api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+        allow-private-network: false
+        allow-http: false
+  auth:
+    enabled: ${CODEPULSE_AUTH_ENABLED:true}
+    allow-register: ${CODEPULSE_AUTH_ALLOW_REGISTER:true}
+    cookie-name: ${CODEPULSE_AUTH_COOKIE_NAME:CP_SESSION}
+    cookie-secure: ${CODEPULSE_AUTH_COOKIE_SECURE:false}
+    session-ttl-hours: ${CODEPULSE_AUTH_SESSION_TTL_HOURS:24}
+    same-origin-check: ${CODEPULSE_AUTH_SAME_ORIGIN_CHECK:true}
+  rate-limit:
+    enabled: ${CODEPULSE_RATELIMIT_ENABLED:true}
+    register-per-ip-per-hour: ${CODEPULSE_RL_REGISTER_HOUR:5}
+    login-per-ip-per-minute: ${CODEPULSE_RL_LOGIN_MIN:15}
+    read-per-user-per-minute: ${CODEPULSE_RL_READ_MIN:120}
+    index-submit-per-user-per-minute: ${CODEPULSE_RL_INDEX_MIN:6}
+    pr-submit-per-user-per-minute: ${CODEPULSE_RL_PR_MIN:6}
+    qa-stream-per-user-per-minute: ${CODEPULSE_RL_QA_MIN:12}
+    daily-ai-quota-per-user: ${CODEPULSE_DAILY_AI_QUOTA_USER:80}
+    daily-ai-quota-global: ${CODEPULSE_DAILY_AI_QUOTA_GLOBAL:1000}
+  queue:
+    enabled: ${CODEPULSE_QUEUE_ENABLED:true}
+    poll-interval-ms: ${CODEPULSE_QUEUE_POLL_INTERVAL_MS:2000}
+    lease-seconds: ${CODEPULSE_QUEUE_LEASE_SECONDS:60}
+    heartbeat-interval-ms: ${CODEPULSE_QUEUE_HEARTBEAT_MS:15000}
+    max-attempts: ${CODEPULSE_QUEUE_MAX_ATTEMPTS:2}
+    conflict-backoff-seconds: ${CODEPULSE_QUEUE_CONFLICT_BACKOFF_SEC:10}
+    index-concurrency: ${CODEPULSE_QUEUE_INDEX_CONCURRENCY:2}
+    pr-review-concurrency: ${CODEPULSE_QUEUE_PR_CONCURRENCY:3}
+    index-max-execution-seconds: ${CODEPULSE_QUEUE_INDEX_MAX_EXEC_SEC:600}
+    pr-review-max-execution-seconds: ${CODEPULSE_QUEUE_PR_MAX_EXEC_SEC:960}
+    shutdown-await-seconds: ${CODEPULSE_QUEUE_SHUTDOWN_AWAIT_SEC:30}
+  recovery:
+    enabled: ${CODEPULSE_RECOVERY_ENABLED:true}
+    fixed-delay-ms: ${CODEPULSE_RECOVERY_INTERVAL_MS:30000}
+    stale-minutes: ${CODEPULSE_RECOVERY_STALE_MINUTES:15}
+  concurrency:
+    llm-max-concurrent: ${CODEPULSE_LLM_MAX_CONCURRENT:4}
+    llm-acquire-timeout-seconds: ${CODEPULSE_LLM_ACQUIRE_TIMEOUT_SEC:15}
+    embedding-max-concurrent: ${CODEPULSE_EMBEDDING_MAX_CONCURRENT:2}
+    embedding-acquire-timeout-seconds: ${CODEPULSE_EMBEDDING_ACQUIRE_TIMEOUT_SEC:60}
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

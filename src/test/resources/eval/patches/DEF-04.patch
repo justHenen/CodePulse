@@ -1,0 +1,404 @@
+diff --git a/resilience4j-core/src/main/java/io/github/resilience4j/core/IntervalFunction.java b/resilience4j-core/src/main/java/io/github/resilience4j/core/IntervalFunction.java
+index 6d73fbd3..7b8dd01f 100644
+--- a/resilience4j-core/src/main/java/io/github/resilience4j/core/IntervalFunction.java
++++ b/resilience4j-core/src/main/java/io/github/resilience4j/core/IntervalFunction.java
+@@ -52,7 +52,7 @@ public interface IntervalFunction extends Function<Integer, Long> {
+      */
+     static IntervalFunction of(long intervalMillis) {
+         checkInterval(intervalMillis);
+-        return (attempt) -> {
++        return attempt -> {
+             checkAttempt(attempt);
+             return intervalMillis;
+         };
+@@ -72,7 +72,7 @@ public interface IntervalFunction extends Function<Integer, Long> {
+     static IntervalFunction ofRandomized(long intervalMillis, double randomizationFactor) {
+         checkInterval(intervalMillis);
+         checkRandomizationFactor(randomizationFactor);
+-        return (attempt) -> {
++        return attempt -> {
+             checkAttempt(attempt);
+             return (long) randomize(intervalMillis, randomizationFactor);
+         };
+@@ -96,7 +96,7 @@ public interface IntervalFunction extends Function<Integer, Long> {
+ 
+     static IntervalFunction ofExponentialBackoff(long initialIntervalMillis, double multiplier, long maxIntervalMillis) {
+         checkInterval(maxIntervalMillis);
+-        return (attempt) -> {
++        return attempt -> {
+             checkAttempt(attempt);
+             final long interval = ofExponentialBackoff(initialIntervalMillis, multiplier)
+                 .apply(attempt);
+@@ -110,7 +110,7 @@ public interface IntervalFunction extends Function<Integer, Long> {
+ 
+     static IntervalFunction ofExponentialBackoff(long initialIntervalMillis, double multiplier) {
+         checkMultiplier(multiplier);
+-        return of(initialIntervalMillis, (x) -> (long) (x * multiplier));
++        return of(initialIntervalMillis, x -> (long) (x * multiplier));
+     }
+ 
+     static IntervalFunction ofExponentialBackoff(Duration initialInterval, double multiplier) {
+@@ -136,7 +136,7 @@ public interface IntervalFunction extends Function<Integer, Long> {
+         long maxIntervalMillis
+     ) {
+         checkInterval(maxIntervalMillis);
+-        return (attempt) -> {
++        return attempt -> {
+             checkAttempt(attempt);
+             final long interval = ofExponentialRandomBackoff(initialIntervalMillis, multiplier, randomizationFactor)
+                 .apply(attempt);
+@@ -152,9 +152,9 @@ public interface IntervalFunction extends Function<Integer, Long> {
+         checkInterval(initialIntervalMillis);
+         checkMultiplier(multiplier);
+         checkRandomizationFactor(randomizationFactor);
+-        return (attempt) -> {
++        return attempt -> {
+             checkAttempt(attempt);
+-            final long interval = of(initialIntervalMillis, (x) -> (long) (x * multiplier))
++            final long interval = of(initialIntervalMillis, x -> (long) (x * multiplier))
+                 .apply(attempt);
+             return (long) randomize(interval, randomizationFactor);
+         };
+diff --git a/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/retry/configuration/RetryConfigurationProperties.java b/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/retry/configuration/RetryConfigurationProperties.java
+index 381e18b3..1be77d1e 100644
+--- a/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/retry/configuration/RetryConfigurationProperties.java
++++ b/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/retry/configuration/RetryConfigurationProperties.java
+@@ -163,53 +163,74 @@ public class RetryConfigurationProperties extends CommonProperties {
+      * @param properties the backend retry properties
+      * @param builder    the retry config builder
+      */
+-    private void configureRetryIntervalFunction(InstanceProperties properties,
+-        RetryConfig.Builder<Object> builder) {
++    private void configureRetryIntervalFunction(InstanceProperties properties, RetryConfig.Builder<Object> builder) {
+         // these take precedence over deprecated properties. Setting one or the other will still work.
+         if (properties.getWaitDuration() != null && properties.getWaitDuration().toMillis() > 0) {
+-            Duration waitDuration = properties.getWaitDuration();
+-
+             if (Boolean.TRUE.equals(properties.getEnableExponentialBackoff()) &&
+                 Boolean.TRUE.equals(properties.getEnableRandomizedWait())) {
+-
+-                if ((properties.getRandomizedWaitFactor() != null) &&
+-                    (properties.getExponentialBackoffMultiplier() != null)) {
+-                    builder.intervalFunction(IntervalFunction
+-                        .ofExponentialRandomBackoff(waitDuration.toMillis(),
+-                            properties.getExponentialBackoffMultiplier(),
+-                            properties.getRandomizedWaitFactor()));
+-                } else if (properties.getExponentialBackoffMultiplier() != null) {
+-                    builder.intervalFunction(IntervalFunction
+-                        .ofExponentialRandomBackoff(waitDuration.toMillis(),
+-                            properties.getExponentialBackoffMultiplier()));
+-                } else {
+-                    builder.intervalFunction(IntervalFunction
+-                        .ofExponentialRandomBackoff(waitDuration.toMillis()));
+-                }
+-
++                configureExponentialBackoffAndRandomizedWait(properties, builder);
+             } else if (Boolean.TRUE.equals(properties.getEnableExponentialBackoff())) {
+-                if (properties.getExponentialBackoffMultiplier() != null) {
+-                    builder.intervalFunction(IntervalFunction
+-                        .ofExponentialBackoff(waitDuration.toMillis(),
+-                            properties.getExponentialBackoffMultiplier()));
+-                } else {
+-                    builder.intervalFunction(IntervalFunction
+-                        .ofExponentialBackoff(properties.getWaitDuration().toMillis()));
+-                }
+-
++                configureExponentialBackoff(properties, builder);
+             } else if (Boolean.TRUE.equals(properties.getEnableRandomizedWait())) {
+-                if (properties.getRandomizedWaitFactor() != null) {
+-                    builder.intervalFunction(IntervalFunction.ofRandomized(waitDuration.toMillis(),
+-                        properties.getRandomizedWaitFactor()));
+-                } else {
+-                    builder.intervalFunction(IntervalFunction.ofRandomized(waitDuration));
+-                }
++                configureRandomizedWait(properties, builder);
+             } else {
+-                builder.waitDuration(Duration.ofMillis(properties.getWaitDuration().toMillis()));
++                builder.waitDuration(properties.getWaitDuration());
+             }
+         }
+     }
+ 
++    private void configureExponentialBackoffAndRandomizedWait(InstanceProperties properties, RetryConfig.Builder<Object> builder) {
++        Duration waitDuration = properties.getWaitDuration();
++        Double backoffMultiplier = properties.getExponentialBackoffMultiplier();
++        Double randomizedWaitFactor = properties.getRandomizedWaitFactor();
++        Duration maxWaitDuration = properties.getExponentialMaxWaitDuration();
++        if (maxWaitDuration != null &&
++            randomizedWaitFactor != null &&
++            backoffMultiplier != null) {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialRandomBackoff(waitDuration, backoffMultiplier, randomizedWaitFactor, maxWaitDuration));
++        } else if (randomizedWaitFactor != null &&
++            backoffMultiplier != null) {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialRandomBackoff(waitDuration, backoffMultiplier, randomizedWaitFactor));
++        } else if (backoffMultiplier != null) {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialRandomBackoff(waitDuration, backoffMultiplier));
++        } else {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialRandomBackoff(waitDuration));
++        }
++    }
++
++    private void configureExponentialBackoff(InstanceProperties properties, RetryConfig.Builder<Object> builder) {
++        Duration waitDuration = properties.getWaitDuration();
++        Double backoffMultiplier = properties.getExponentialBackoffMultiplier();
++        Duration maxWaitDuration = properties.getExponentialMaxWaitDuration();
++        if (maxWaitDuration != null &&
++            backoffMultiplier != null) {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialBackoff(waitDuration, backoffMultiplier, maxWaitDuration));
++        } else if (backoffMultiplier != null) {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialBackoff(waitDuration, backoffMultiplier));
++        } else {
++            builder.intervalFunction(
++                IntervalFunction.ofExponentialBackoff(waitDuration));
++        }
++    }
++
++    private void configureRandomizedWait(InstanceProperties properties, RetryConfig.Builder<Object> builder) {
++        Duration waitDuration = properties.getWaitDuration();
++        Double randomizedWaitFactor = properties.getRandomizedWaitFactor();
++        if (randomizedWaitFactor != null) {
++            builder.intervalFunction(
++                IntervalFunction.ofRandomized(waitDuration, randomizedWaitFactor));
++        } else {
++            builder.intervalFunction(
++                IntervalFunction.ofRandomized(waitDuration));
++        }
++    }
++
+     /**
+      * Class storing property values for configuring {@link io.github.resilience4j.retry.Retry}
+      * instances.
+@@ -231,49 +252,62 @@ public class RetryConfigurationProperties extends CommonProperties {
+ 
+         @Nullable
+         private Integer maxAttempts;
+-        /*
++
++        /**
+          * retry exception predicate class to be used to evaluate the exception to retry or not
+          */
+         @Nullable
+         private Class<? extends Predicate<Throwable>> retryExceptionPredicate;
+-        /*
++
++        /**
+          * retry setResultPredicate predicate class to be used to evaluate the result to retry or not
+          */
+         @Nullable
+         private Class<? extends Predicate<Object>> resultPredicate;
+-        /*
++
++        /**
+          * list of retry exception classes
+          */
+         @SuppressWarnings("unchecked")
+         @Nullable
+         private Class<? extends Throwable>[] retryExceptions;
+-        /*
++
++        /**
+          * list of retry ignored exception classes
+          */
+         @SuppressWarnings("unchecked")
+         @Nullable
+         private Class<? extends Throwable>[] ignoreExceptions;
+-        /*
++
++        /**
+          * event buffer size for generated retry events
+          */
+         @Nullable
+         private Integer eventConsumerBufferSize;
+-        /*
++
++        /**
+          * flag to enable Exponential backoff policy or not for retry policy delay
+          */
+         @Nullable
+         private Boolean enableExponentialBackoff;
+-        /*
++
++        /**
+          * exponential backoff multiplier value
+          */
+         private Double exponentialBackoffMultiplier;
+ 
+-        /*
++        /**
++         * exponential max interval value
++         */
++        private Duration exponentialMaxWaitDuration;
++
++        /**
+          * flag to enable randomized delay  policy or not for retry policy delay
+          */
+         @Nullable
+         private Boolean enableRandomizedWait;
+-        /*
++
++        /**
+          * randomized delay factor value
+          */
+         private Double randomizedWaitFactor;
+@@ -403,12 +437,21 @@ public class RetryConfigurationProperties extends CommonProperties {
+             return exponentialBackoffMultiplier;
+         }
+ 
+-        public InstanceProperties setExponentialBackoffMultiplier(
+-            Double exponentialBackoffMultiplier) {
++        public InstanceProperties setExponentialBackoffMultiplier(Double exponentialBackoffMultiplier) {
+             this.exponentialBackoffMultiplier = exponentialBackoffMultiplier;
+             return this;
+         }
+ 
++        @Nullable
++        public Duration getExponentialMaxWaitDuration() {
++            return exponentialMaxWaitDuration;
++        }
++
++        public InstanceProperties setExponentialMaxWaitDuration(Duration exponentialMaxWaitDuration) {
++            this.exponentialMaxWaitDuration = exponentialMaxWaitDuration;
++            return this;
++        }
++
+         @Nullable
+         public Boolean getEnableRandomizedWait() {
+             return enableRandomizedWait;
+diff --git a/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/utils/ConfigUtils.java b/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/utils/ConfigUtils.java
+index 6972b7bd..1738e304 100644
+--- a/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/utils/ConfigUtils.java
++++ b/resilience4j-framework-common/src/main/java/io/github/resilience4j/common/utils/ConfigUtils.java
+@@ -35,21 +35,20 @@ public class ConfigUtils {
+      * @param baseProperties     base config properties
+      * @param instanceProperties instance properties
+      */
+-    public static void mergePropertiesIfAny(CircuitBreakerConfigurationProperties.InstanceProperties instanceProperties, CircuitBreakerConfigurationProperties.InstanceProperties baseProperties) {
+-        if (instanceProperties.getRegisterHealthIndicator() == null) {
+-            if (baseProperties.getRegisterHealthIndicator() != null) {
+-                instanceProperties.setRegisterHealthIndicator(baseProperties.getRegisterHealthIndicator());
+-            }
++    public static void mergePropertiesIfAny(
++        CircuitBreakerConfigurationProperties.InstanceProperties instanceProperties,
++        CircuitBreakerConfigurationProperties.InstanceProperties baseProperties) {
++        if (instanceProperties.getRegisterHealthIndicator() == null &&
++            baseProperties.getRegisterHealthIndicator() != null) {
++            instanceProperties.setRegisterHealthIndicator(baseProperties.getRegisterHealthIndicator());
+         }
+-        if (instanceProperties.getAllowHealthIndicatorToFail() == null) {
+-            if (baseProperties.getAllowHealthIndicatorToFail() != null) {
+-                instanceProperties.setAllowHealthIndicatorToFail(baseProperties.getAllowHealthIndicatorToFail());
+-            }
++        if (instanceProperties.getAllowHealthIndicatorToFail() == null &&
++            baseProperties.getAllowHealthIndicatorToFail() != null) {
++            instanceProperties.setAllowHealthIndicatorToFail(baseProperties.getAllowHealthIndicatorToFail());
+         }
+-        if (instanceProperties.getEventConsumerBufferSize() == null) {
+-            if (baseProperties.getEventConsumerBufferSize() != null) {
+-                instanceProperties.setEventConsumerBufferSize(baseProperties.getEventConsumerBufferSize());
+-            }
++        if (instanceProperties.getEventConsumerBufferSize() == null &&
++            baseProperties.getEventConsumerBufferSize() != null) {
++            instanceProperties.setEventConsumerBufferSize(baseProperties.getEventConsumerBufferSize());
+         }
+     }
+ 
+@@ -62,11 +61,9 @@ public class ConfigUtils {
+     public static void mergePropertiesIfAny(
+         BulkheadConfigurationProperties.InstanceProperties baseProperties,
+         BulkheadConfigurationProperties.InstanceProperties instanceProperties) {
+-        if (instanceProperties.getEventConsumerBufferSize() == null) {
+-            if (baseProperties.getEventConsumerBufferSize() != null) {
+-                instanceProperties
+-                    .setEventConsumerBufferSize(baseProperties.getEventConsumerBufferSize());
+-            }
++        if (instanceProperties.getEventConsumerBufferSize() == null &&
++            baseProperties.getEventConsumerBufferSize() != null) {
++                instanceProperties.setEventConsumerBufferSize(baseProperties.getEventConsumerBufferSize());
+         }
+     }
+ 
+@@ -76,26 +73,24 @@ public class ConfigUtils {
+      * @param baseProperties     base config properties
+      * @param instanceProperties instance properties
+      */
+-    public static void mergePropertiesIfAny(RateLimiterConfigurationProperties.InstanceProperties baseProperties, RateLimiterConfigurationProperties.InstanceProperties instanceProperties) {
+-        if (instanceProperties.getRegisterHealthIndicator() == null) {
+-            if (baseProperties.getRegisterHealthIndicator() != null) {
+-                instanceProperties.setRegisterHealthIndicator(baseProperties.getRegisterHealthIndicator());
+-            }
++    public static void mergePropertiesIfAny(
++        RateLimiterConfigurationProperties.InstanceProperties baseProperties,
++        RateLimiterConfigurationProperties.InstanceProperties instanceProperties) {
++        if (instanceProperties.getRegisterHealthIndicator() == null &&
++            baseProperties.getRegisterHealthIndicator() != null) {
++            instanceProperties.setRegisterHealthIndicator(baseProperties.getRegisterHealthIndicator());
+         }
+-        if (instanceProperties.getAllowHealthIndicatorToFail() == null) {
+-            if (baseProperties.getAllowHealthIndicatorToFail() != null) {
+-                instanceProperties.setAllowHealthIndicatorToFail(baseProperties.getAllowHealthIndicatorToFail());
+-            }
++        if (instanceProperties.getAllowHealthIndicatorToFail() == null &&
++            baseProperties.getAllowHealthIndicatorToFail() != null) {
++            instanceProperties.setAllowHealthIndicatorToFail(baseProperties.getAllowHealthIndicatorToFail());
+         }
+-        if (instanceProperties.getSubscribeForEvents() == null) {
+-            if (baseProperties.getSubscribeForEvents() != null) {
+-                instanceProperties.setSubscribeForEvents(baseProperties.getSubscribeForEvents());
+-            }
++        if (instanceProperties.getSubscribeForEvents() == null &&
++            baseProperties.getSubscribeForEvents() != null) {
++            instanceProperties.setSubscribeForEvents(baseProperties.getSubscribeForEvents());
+         }
+-        if (instanceProperties.getEventConsumerBufferSize() == null) {
+-            if (baseProperties.getEventConsumerBufferSize() != null) {
+-                instanceProperties.setEventConsumerBufferSize(baseProperties.getEventConsumerBufferSize());
+-            }
++        if (instanceProperties.getEventConsumerBufferSize() == null &&
++            baseProperties.getEventConsumerBufferSize() != null) {
++            instanceProperties.setEventConsumerBufferSize(baseProperties.getEventConsumerBufferSize());
+         }
+     }
+ 
+@@ -108,23 +103,21 @@ public class ConfigUtils {
+     public static void mergePropertiesIfAny(
+         RetryConfigurationProperties.InstanceProperties baseProperties,
+         RetryConfigurationProperties.InstanceProperties instanceProperties) {
+-        if (instanceProperties.getEnableExponentialBackoff() == null) {
+-            if (baseProperties.getEnableExponentialBackoff() != null) {
+-                instanceProperties
+-                    .setEnableExponentialBackoff(baseProperties.getEnableExponentialBackoff());
+-            }
++        if (instanceProperties.getEnableExponentialBackoff() == null &&
++            baseProperties.getEnableExponentialBackoff() != null) {
++            instanceProperties.setEnableExponentialBackoff(baseProperties.getEnableExponentialBackoff());
++        }
++        if (instanceProperties.getEnableRandomizedWait() == null &&
++            baseProperties.getEnableRandomizedWait() != null) {
++            instanceProperties.setEnableRandomizedWait(baseProperties.getEnableRandomizedWait());
+         }
+-        if (instanceProperties.getEnableRandomizedWait() == null) {
+-            if (baseProperties.getEnableRandomizedWait() != null) {
+-                instanceProperties
+-                    .setEnableRandomizedWait(baseProperties.getEnableRandomizedWait());
+-            }
++        if (instanceProperties.getExponentialBackoffMultiplier() == null &&
++            baseProperties.getExponentialBackoffMultiplier() != null) {
++            instanceProperties.setExponentialBackoffMultiplier(baseProperties.getExponentialBackoffMultiplier());
+         }
+-        if (instanceProperties.getExponentialBackoffMultiplier() == null) {
+-            if (baseProperties.getExponentialBackoffMultiplier() != null) {
+-                instanceProperties.setExponentialBackoffMultiplier(
+-                    baseProperties.getExponentialBackoffMultiplier());
+-            }
++        if (instanceProperties.getExponentialMaxWaitDuration() == null &&
++            baseProperties.getExponentialMaxWaitDuration() != null) {
++            instanceProperties.setExponentialMaxWaitDuration(baseProperties.getExponentialMaxWaitDuration());
+         }
+     }
+ 

@@ -1,0 +1,922 @@
+[
+  {
+    "id": "DEF-01",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "4b9614b2505acef333dced29af42563999c69149",
+    "baseCommitSha": "ab0b708cd29d3828fbc645a0242ef048cc20978d",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/4b9614b2505acef333dced29af42563999c69149",
+    "neutralTitle": "Add checked consumer decorator and interrupt handling in RetryImpl",
+    "neutralDescription": "Introduce DecorateCheckedConsumer and catch InterruptedException inside RetryImpl.waitIntervalAfterRuntimeException.",
+    "rootCause": "RetryImpl.waitIntervalAfterRuntimeException 捕获 InterruptedException 后直接执行 throw lastRuntimeException.get()，当由 retryOnResult（ContextImpl.onResult）路径触发重试等待且线程被中断时，lastRuntimeException 为 null，会抛出 NullPointerException 而非中断/取消异常。",
+    "expectedLocations": [
+      {
+        "filePath": "resilience4j-retry/src/main/java/io/github/resilience4j/retry/internal/RetryImpl.java",
+        "startLine": 288,
+        "endLine": 294
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-01.patch"
+  },
+  {
+    "id": "DEF-02",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "7952a615b232cbf6e78c4dbbaedc29157c471475",
+    "baseCommitSha": "2dd4adb6accbb49638418a92f30670b51636f8fa",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/7952a615b232cbf6e78c4dbbaedc29157c471475",
+    "neutralTitle": "Add IntervalBiFunction support to RetryConfig",
+    "neutralDescription": "Introduce IntervalBiFunction and allow RetryConfig.Builder to compute wait intervals from attempt number and result or exception.",
+    "rootCause": "RetryConfig.Builder 新增 intervalBiFunction() 后未在 intervalFunction()/intervalBiFunction() 之间互斥清空旧字段，导致通过 from(baseConfig) 或链式切换配置时两个字段同时非空并在 build() 触发 IllegalStateException。",
+    "expectedLocations": [
+      {
+        "filePath": "resilience4j-retry/src/main/java/io/github/resilience4j/retry/RetryConfig.java",
+        "startLine": 218,
+        "endLine": 227
+      },
+      {
+        "filePath": "resilience4j-retry/src/main/java/io/github/resilience4j/retry/RetryConfig.java",
+        "startLine": 286,
+        "endLine": 294
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-02.patch"
+  },
+  {
+    "id": "DEF-03",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "dc8d1559e261d5e586ce106d3d8a4269ff69c8fc",
+    "baseCommitSha": "1fc99095602a1a056ed41fdb3b57932fed938634",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/dc8d1559e261d5e586ce106d3d8a4269ff69c8fc",
+    "neutralTitle": "Pass proxy target into FallbackMethod for AOP invocation",
+    "neutralDescription": "Update FallbackExecutor and FallbackMethod in Spring modules to select between proxy and original target when invoking fallback methods.",
+    "rootCause": "FallbackMethod.getTarget 仅在 fallback 为 private 时返回 original，未判断 Proxy.isProxyClass(proxy.getClass())；对实现接口的 Spring JDK 动态代理 Bean，反射调用仅在实现类声明的非 private fallback 方法时会因目标类型不匹配抛出 IllegalArgumentException。",
+    "expectedLocations": [
+      {
+        "filePath": "resilience4j-spring/src/main/java/io/github/resilience4j/fallback/FallbackMethod.java",
+        "startLine": 233,
+        "endLine": 240
+      },
+      {
+        "filePath": "resilience4j-spring6/src/main/java/io/github/resilience4j/spring6/fallback/FallbackMethod.java",
+        "startLine": 233,
+        "endLine": 240
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-03.patch"
+  },
+  {
+    "id": "DEF-04",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "49219fca21cd02b05cf3fc80ad9b9690ccd96009",
+    "baseCommitSha": "21f6cf8d8a58ba383f1eccd36bc7886514007d40",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/49219fca21cd02b05cf3fc80ad9b9690ccd96009",
+    "neutralTitle": "Add maxInterval bound to exponential backoff IntervalFunction overloads",
+    "neutralDescription": "Support capping exponential and randomized backoff durations with maxIntervalMillis in IntervalFunction and Spring properties.",
+    "rootCause": "IntervalFunction.ofExponentialRandomBackoff(long, double, double, long) 新增重载仅校验了 checkInterval(maxIntervalMillis)，遗漏调用 checkRandomizationFactor(randomizationFactor)，导致非法随机因子未在构造期快速失败而延迟到实际尝试时才报错。",
+    "expectedLocations": [
+      {
+        "filePath": "resilience4j-core/src/main/java/io/github/resilience4j/core/IntervalFunction.java",
+        "startLine": 136,
+        "endLine": 142
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-04.patch"
+  },
+  {
+    "id": "DEF-05",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "d0a1181ad33e2014c34d97d4b19b461d6b4bc163",
+    "baseCommitSha": "b57c347e6bc28e46262ff9df6533a75e38a855b1",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/d0a1181ad33e2014c34d97d4b19b461d6b4bc163",
+    "neutralTitle": "Add dedicated notPermittedCalls metric name for CircuitBreaker",
+    "neutralDescription": "Separate not permitted calls counter metric name in CircuitBreakerMetricNames and AbstractCircuitBreakerMetrics.",
+    "rootCause": "CircuitBreakerMetricNames.DEFAULT_CIRCUIT_BREAKER_NOT_PERMITTED_CALLS 拼接 DEFAULT_PREFIX + \"not.permitted.calls\" 遗漏点号分隔符 '.'，导致注册到 Micrometer 的默认指标名变为畸形字符串。",
+    "expectedLocations": [
+      {
+        "filePath": "resilience4j-micrometer/src/main/java/io/github/resilience4j/micrometer/tagged/CircuitBreakerMetricNames.java",
+        "startLine": 10,
+        "endLine": 10
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-05.patch"
+  },
+  {
+    "id": "DEF-06",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "bb1ebb4fff61ac5a1a09c19f308203f35133fa05",
+    "baseCommitSha": "ecf513df064fdd184dd38ae4d5ab961b8d8a3743",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/bb1ebb4fff61ac5a1a09c19f308203f35133fa05",
+    "neutralTitle": "Use explicit SlidingWindowType parameter in CircuitBreakerMetrics",
+    "neutralDescription": "Refactor SlidingWindow enum to SlidingWindowType and allow CircuitBreakerMetrics to accept an explicit window type for half-open state.",
+    "rootCause": "CircuitBreakerMetrics 构造器误将条件写成 circuitBreakerConfig.getSlidingWindowType() == slidingWindowType（而非 slidingWindowType == SlidingWindowType.COUNT_BASED），当全局配置为 TIME_BASED 而半开状态传入 COUNT_BASED 时条件为 false，反倒错误创建了 TimeBasedSlidingWindowMetrics。",
+    "expectedLocations": [
+      {
+        "filePath": "resilience4j-circuitbreaker/src/main/java/io/github/resilience4j/circuitbreaker/internal/CircuitBreakerMetrics.java",
+        "startLine": 43,
+        "endLine": 47
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-06.patch"
+  },
+  {
+    "id": "DEF-07",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "60c4aa0fb1c11ea5dcdfe6362f4e6dd1a85370e6",
+    "baseCommitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/60c4aa0fb1c11ea5dcdfe6362f4e6dd1a85370e6",
+    "neutralTitle": "Update ProxyConnection.setSchema dirty tracking",
+    "neutralDescription": "Read applied schema back from delegate connection after setSchema and mark DIRTY_BIT_SCHEMA when it differs from tracked dbschema.",
+    "rootCause": "ProxyConnection.setSchema 仅在 appliedSchema != null && !appliedSchema.equals(dbschema) 时才设置 DIRTY_BIT_SCHEMA；当驱动返回 null 或在连接生命周期内多次切换并切回原 schema 缓存值时可能漏设脏标记，导致连接归还池后 PoolBase.resetConnectionState 不重置默认 schema。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java",
+        "startLine": 507,
+        "endLine": 513
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-07.patch"
+  },
+  {
+    "id": "DEF-08",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "15df8ba5639bfa89586e2cfe29592e02485942c8",
+    "baseCommitSha": "3150673da872b22019dbd18bfa815b03669170bf",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/15df8ba5639bfa89586e2cfe29592e02485942c8",
+    "neutralTitle": "Throttle busy spin with periodic parkNanos in ConcurrentBag.requite",
+    "neutralDescription": "Replace plain Thread.yield loop in ConcurrentBag.requite with periodic 10us parkNanos backoff every 256 iterations.",
+    "rootCause": "ConcurrentBag.requite 中误将每 256 次迭代休眠 1 次的位运算写为 (i & 0x100) == 0x100（而非 (i & 0xff) == 0xff），导致迭代 256 到 511 期间连续 256 次全部 parkNanos(10us)，大幅拖慢高负载下连接归还吞吐。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java",
+        "startLine": 188,
+        "endLine": 192
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-08.patch"
+  },
+  {
+    "id": "DEF-09",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "ca74a2ceb454e1af2e6564f41f52407c414499d1",
+    "baseCommitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/ca74a2ceb454e1af2e6564f41f52407c414499d1",
+    "neutralTitle": "Cache child NodeList length in XNode.buildToString",
+    "neutralDescription": "Store nodeList.getLength() in a local variable nodeLen before checking emptiness and iterating child nodes.",
+    "rootCause": "XNode.buildToString 在 if (nodeList == null || nodeLen == 0) 判空之前直接调用 nodeList.getLength()，当 nodeList 为 null 时会在判空前提前抛出 NullPointerException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/parsing/XNode.java",
+        "startLine": 296,
+        "endLine": 299
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-09.patch"
+  },
+  {
+    "id": "DEF-10",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "f0b3c520c9d8f5cce3ff04b811165ec61d9ef364",
+    "baseCommitSha": "9efa2f7098a8606b708130cc8d0832fd31a28d98",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/f0b3c520c9d8f5cce3ff04b811165ec61d9ef364",
+    "neutralTitle": "Switch ConcurrentBag handoff to SynchronousQueue",
+    "neutralDescription": "Simplify ConcurrentBag thread signaling by replacing the custom synchronizer with a fair SynchronousQueue handoff queue.",
+    "rootCause": "ConcurrentBag.add（及 unreserve）中的自旋循环 while (waiters.get() > 0 && !handoffQueue.offer(bagEntry)) 未检查 bagEntry.getState() 是否仍为 STATE_NOT_IN_USE，高并发下条目被其他线程直接从 sharedList 借走后，add() 在持续有等待者时会陷入无限自旋活锁。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java",
+        "startLine": 202,
+        "endLine": 206
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-10.patch"
+  },
+  {
+    "id": "DEF-11",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "1f73e9a005c65350753fce9e796bce852c36f206",
+    "baseCommitSha": "7302390bf7cd6bb29a16919e5924addc35089110",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/1f73e9a005c65350753fce9e796bce852c36f206",
+    "neutralTitle": "Support throwIfSuspended system property in SuspendResumeLock",
+    "neutralDescription": "Throw SQLTransientException in SuspendResumeLock.acquire when com.zaxxer.hikari.throwIfSuspended is enabled.",
+    "rootCause": "SuspendResumeLock.acquire() 在检查 com.zaxxer.hikari.throwIfSuspended 属性前未先调用 acquisitionSemaphore.tryAcquire() 判断池是否真的被挂起，导致只要设置该系统属性，连接池处于正常运行时所有获取连接请求也会无条件抛出 SQLTransientException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/util/SuspendResumeLock.java",
+        "startLine": 62,
+        "endLine": 69
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-11.patch"
+  },
+  {
+    "id": "DEF-12",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "61be9b923d8608605eb97264129d4f0467a0a2cc",
+    "baseCommitSha": "275c3d70bc7a0e41d8b3ad9913bef01535817e11",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/61be9b923d8608605eb97264129d4f0467a0a2cc",
+    "neutralTitle": "Avoid sorting idle connections during HouseKeeper retirement",
+    "neutralDescription": "Iterate STATE_NOT_IN_USE entries directly in HikariPool.HouseKeeper instead of sorting by lastAccessed.",
+    "rootCause": "HikariPool.HouseKeeper 使用 if (++removed > config.getMinimumIdle()) break; 控制淘汰上限，把“保留至少 minimumIdle 个空闲连接（即最多删 notInUse.size() - minimumIdle 个）”写成了“最多删除 minimumIdle 个”，当空闲连接数本就 <= minimumIdle 时仍会被错误关闭。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+        "startLine": 698,
+        "endLine": 705
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-12.patch"
+  },
+  {
+    "id": "DEF-13",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "051f78c276ba04beef5419c3eb7bca338f789b7e",
+    "baseCommitSha": "186455d8f25e9e8a4639228697ead2218c588f0c",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/051f78c276ba04beef5419c3eb7bca338f789b7e",
+    "neutralTitle": "Add Micrometer MeterRegistry support to HikariConfig and HikariPool",
+    "neutralDescription": "Accept io.micrometer.core.instrument.MeterRegistry alongside Codahale MetricRegistry when configuring metrics.",
+    "rootCause": "HikariPool.setMetricRegistry 与 HikariConfig 直接使用 instanceof MetricRegistry 和 instanceof MeterRegistry 硬引用两个可选第三方类，当用户 classpath 仅引入其中一个监控库而缺少另一个时，会抛出 NoClassDefFoundError / ClassNotFoundException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+        "startLine": 274,
+        "endLine": 281
+      },
+      {
+        "filePath": "src/main/java/com/zaxxer/hikari/HikariConfig.java",
+        "startLine": 553,
+        "endLine": 556
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-13.patch"
+  },
+  {
+    "id": "DEF-14",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "2065ebbfd79ba3a54568d6767963b1d5b31a54ad",
+    "baseCommitSha": "6e9e4c22a7cd450f65449dd72cf972344d492c8e",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/2065ebbfd79ba3a54568d6767963b1d5b31a54ad",
+    "neutralTitle": "Support single primitive parameter and root cause unwrapping in ProviderSqlSource",
+    "neutralDescription": "Allow SQL provider methods to accept single primitive arguments and unwrap invocation exceptions via extractRootCause.",
+    "rootCause": "ProviderSqlSource.extractRootCause(Exception e) 循环体内误写为 cause = e.getCause() 而非 cause = cause.getCause()，当异常存在嵌套 cause 时永远无法推进，导致线程陷入无限死循环。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/builder/annotation/ProviderSqlSource.java",
+        "startLine": 154,
+        "endLine": 160
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-14.patch"
+  },
+  {
+    "id": "DEF-15",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "c420c85aa646a461deec2747dc2368c2dbf0a3bf",
+    "baseCommitSha": "e4b895f8d951af6c7b22b4587c0b059a1b19150d",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/c420c85aa646a461deec2747dc2368c2dbf0a3bf",
+    "neutralTitle": "Resolve LanguageDriver from mapperMethod in ProviderSqlSource",
+    "neutralDescription": "Remove overloaded constructor taking LanguageDriver and obtain @Lang annotation directly from mapperMethod.",
+    "rootCause": "ProviderSqlSource 构造器直接执行 mapperMethod.getAnnotation(Lang.class) 未判空，但该类的另一个旧构造器委托调用时传入 mapperMethod = null，导致使用旧构造器的调用方必然抛出 NullPointerException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/builder/annotation/ProviderSqlSource.java",
+        "startLine": 60,
+        "endLine": 64
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-15.patch"
+  },
+  {
+    "id": "DEF-16",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "25a41f8730026a718ad8f3a8d459b834feb2321c",
+    "baseCommitSha": "f32c6249c25dfe8880fcfda2ea7b5d6a276f4b44",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/25a41f8730026a718ad8f3a8d459b834feb2321c",
+    "neutralTitle": "Propagate columnPrefix for nested constructor result maps",
+    "neutralDescription": "Pass columnPrefix through getRowValue when resolving nested resultMap constructor arguments in DefaultResultSetHandler.",
+    "rootCause": "DefaultResultSetHandler 处理嵌套 constructorMapping 时直接传入未拼接也未转大写的 constructorMapping.getColumnPrefix()，未调用 getColumnPrefix(columnPrefix, constructorMapping) 合并外层前缀并归一化大小写，导致多层嵌套或自动映射时列名失配。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java",
+        "startLine": 630,
+        "endLine": 635
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-16.patch"
+  },
+  {
+    "id": "DEF-17",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "f3bd219fd50e2e50b57a1101b0fc0863b5fa4cad",
+    "baseCommitSha": "4b465eb36f499607a490c8f784504be108a26cd3",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/f3bd219fd50e2e50b57a1101b0fc0863b5fa4cad",
+    "neutralTitle": "Lookup interface TypeHandler for enum types in TypeHandlerRegistry",
+    "neutralDescription": "Search registered handlers on enum interfaces before falling back to the default EnumTypeHandler.",
+    "rootCause": "TypeHandlerRegistry 仅用 clazz.isEnum() 判断枚举类型，但 Java 中覆写了抽象方法的枚举常量编译为匿名子类，其 Class.isEnum() 返回 false（需同时判断 clazz.isAnonymousClass() && clazz.getEnclosingClass().isEnum()），导致此类枚举无法匹配已注册的公共接口 TypeHandler。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/type/TypeHandlerRegistry.java",
+        "startLine": 223,
+        "endLine": 232
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-17.patch"
+  },
+  {
+    "id": "DEF-18",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "8e7b38a48ce22f020431b1374079d73ac5a25071",
+    "baseCommitSha": "94272d7cc92854b526611dccbf0d707280792148",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/8e7b38a48ce22f020431b1374079d73ac5a25071",
+    "neutralTitle": "Validate ambiguous collection mapping in XMLMapperBuilder",
+    "neutralDescription": "Add validateCollection check before building nested resultMap for collection elements without select attribute.",
+    "rootCause": "XMLMapperBuilder.validateCollection 误检 context.getStringAttribute(\"resultType\") == null，但 MyBatis XML DTD 中 <collection> 元素声明集合类型的属性是 javaType 而非 resultType，导致合法配置了 javaType 的无 setter 集合映射仍错误抛出 BuilderException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/builder/xml/XMLMapperBuilder.java",
+        "startLine": 416,
+        "endLine": 426
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-18.patch"
+  },
+  {
+    "id": "DEF-19",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "395d36e76ada13452d8a00f9b201780a22db75b0",
+    "baseCommitSha": "590dfe82a3dbe9369f57a653f77cf5f7f633b4b1",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/395d36e76ada13452d8a00f9b201780a22db75b0",
+    "neutralTitle": "Add argNameBasedConstructorAutoMapping configuration in DefaultResultSetHandler",
+    "neutralDescription": "Introduce name-based constructor auto-mapping option and extract column-order constructor mapping into a helper method.",
+    "rootCause": "DefaultResultSetHandler.applyColumnOrderBasedConstructorAutomapping 按 constructor.getParameterTypes().length 循环访问 rsw.getColumnNames().get(i)，未校验构造器参数数量是否超过结果集列数，当结果集列数少于参数个数时直接抛出 IndexOutOfBoundsException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java",
+        "startLine": 747,
+        "endLine": 753
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-19.patch"
+  },
+  {
+    "id": "DEF-20",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "cbe8bb336de46f4d4da8700dae67984e91c06296",
+    "baseCommitSha": "8fb6440058a706d31c2919f5975ecf91d25e5fc9",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/cbe8bb336de46f4d4da8700dae67984e91c06296",
+    "neutralTitle": "Support multi-row batch insert values in AbstractSQL",
+    "neutralDescription": "Change SQLStatement.values to List<List<String>> and update AbstractSQL.VALUES and insertSQL for batch inserts.",
+    "rootCause": "AbstractSQL.VALUES(columns, values) 改为 sql().values.add(Collections.singletonList(values)) 而未委托给 INTO_COLUMNS/INTO_VALUES 追加到同一行列表，导致链式多次调用 VALUES(\"A\", \"1\").VALUES(\"B\", \"2\") 时被拆成多行单列而不是单行多列，破坏了既有 INSERT SQL 拼接契约。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/ibatis/jdbc/AbstractSQL.java",
+        "startLine": 64,
+        "endLine": 68
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-20.patch"
+  },
+  {
+    "id": "DEF-21",
+    "repo": "spring-projects/spring-petclinic",
+    "license": "Apache-2.0",
+    "commitSha": "818529b5b10bbf2f5ef861f0439ef1d84fc69577",
+    "baseCommitSha": "08d55c975fd68b153280db52ac0829c91199558c",
+    "originalUrl": "https://github.com/spring-projects/spring-petclinic/commit/818529b5b10bbf2f5ef861f0439ef1d84fc69577",
+    "neutralTitle": "Load pets and visits with LEFT OUTER JOIN extractor in JDBC repositories",
+    "neutralDescription": "Replace per-pet visit queries with JdbcPetVisitExtractor and update JdbcVisitRowMapper accordingly.",
+    "rootCause": "JdbcOwnerRepositoryImpl 联合查询直接选出 visits.id（无别名），而 JdbcVisitRepositoryImpl.findByPetId 却改为 SELECT id as visit_id，与共享的 JdbcVisitRowMapper 按列名读取 rs.getInt(...) 不一致，导致在 MySQL 等数据库上报错找不到 visits.id 列。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/springframework/samples/petclinic/repository/jdbc/JdbcVisitRepositoryImpl.java",
+        "startLine": 87,
+        "endLine": 90
+      },
+      {
+        "filePath": "src/main/java/org/springframework/samples/petclinic/repository/jdbc/JdbcOwnerRepositoryImpl.java",
+        "startLine": 118,
+        "endLine": 122
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-21.patch"
+  },
+  {
+    "id": "DEF-22",
+    "repo": "apache/commons-io",
+    "license": "Apache-2.0",
+    "commitSha": "065ae5a56fc30d92caeae2d938f7cd34cc598a99",
+    "baseCommitSha": "ef5024aea7b37c8ee5044d6e74b0cf3b623c5d89",
+    "originalUrl": "https://github.com/apache/commons-io/commit/065ae5a56fc30d92caeae2d938f7cd34cc598a99",
+    "neutralTitle": "Override setCharset in FileWriterWithEncoding.Builder",
+    "neutralDescription": "Synchronize charsetEncoder when setCharset is invoked on FileWriterWithEncoding.Builder.",
+    "rootCause": "FileWriterWithEncoding.Builder.setCharset 无条件执行 charsetEncoder = getCharset().newEncoder()，即便用户此前已通过 setCharsetEncoder 配置了同字符集的自定义 CharsetEncoder（含自定义 CodingErrorAction 与替换字节）或清空了编码器，都会被静默覆盖重置。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java",
+        "startLine": 142,
+        "endLine": 148
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-22.patch"
+  },
+  {
+    "id": "DEF-23",
+    "repo": "google/gson",
+    "license": "Apache-2.0",
+    "commitSha": "c2fae85a9f71d478d1153112e09dbc45ef31259a",
+    "baseCommitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+    "originalUrl": "https://github.com/google/gson/commit/c2fae85a9f71d478d1153112e09dbc45ef31259a",
+    "neutralTitle": "Implement JSON Path tracking with array stack in JsonTreeReader",
+    "neutralDescription": "Replace ArrayList stack in JsonTreeReader with array-backed stack, pathNames, and pathIndices to support getPath().",
+    "rootCause": "JsonTreeReader.getPath() 遍历 stack[0..stackSize-1] 时，在 JsonArray 和 JsonObject 分支内直接执行 stack[++i] instanceof Iterator 而未先检查 ++i < stackSize，当数组或对象位于栈顶且未压入迭代器时越界读取脏槽位甚至触发 ArrayIndexOutOfBoundsException。",
+    "expectedLocations": [
+      {
+        "filePath": "gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java",
+        "startLine": 296,
+        "endLine": 307
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-23.patch"
+  },
+  {
+    "id": "DEF-24",
+    "repo": "google/gson",
+    "license": "Apache-2.0",
+    "commitSha": "4512f31c698d41cdd97144187fb3ed3b94102768",
+    "baseCommitSha": "2271525dd5d50311bd6b9bf8930ef8bb789928cd",
+    "originalUrl": "https://github.com/google/gson/commit/4512f31c698d41cdd97144187fb3ed3b94102768",
+    "neutralTitle": "Add PostConstructAdapterFactory to Gson extras",
+    "neutralDescription": "Provide a TypeAdapterFactory that discovers and invokes @PostConstruct methods after deserialization.",
+    "rootCause": "PostConstructAdapterFactory.create 循环遍历父类 for (Class<?> t = type.getRawType(); t != Object.class; t = t.getSuperclass()) 未检查 t != null；当反序列化接口、基本类型或 void 时 getSuperclass() 返回 null，下一次循环调用 t.getDeclaredMethods() 直接抛出 NullPointerException。",
+    "expectedLocations": [
+      {
+        "filePath": "extras/src/main/java/com/google/gson/typeadapters/PostConstructAdapterFactory.java",
+        "startLine": 35,
+        "endLine": 39
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-24.patch"
+  },
+  {
+    "id": "DEF-25",
+    "repo": "apache/commons-io",
+    "license": "Apache-2.0",
+    "commitSha": "cd5765acaf753c730b47f6e545235bc4af9d05a8",
+    "baseCommitSha": "6fde09261a092313bbb3c07d25c486742c52b42f",
+    "originalUrl": "https://github.com/apache/commons-io/commit/cd5765acaf753c730b47f6e545235bc4af9d05a8",
+    "neutralTitle": "Support OpenOption configuration in ByteArraySeekableByteChannel",
+    "neutralDescription": "Allow ByteArraySeekableByteChannel.Builder to accept OpenOption settings to construct read-only channels.",
+    "rootCause": "ByteArraySeekableByteChannel 构造器直接对 AbstractStreamBuilder.getOpenOptions() 返回的 OpenOption[] 调用 Arrays.sort 与 Arrays.binarySearch，当调用方传入混合枚举类型（如 StandardOpenOption 与 LinkOption）或未实现 Comparable 的自定义 OpenOption 时会直接抛出 ClassCastException（且原地修改了共享数组）。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/io/channels/ByteArraySeekableByteChannel.java",
+        "startLine": 146,
+        "endLine": 150
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-25.patch"
+  },
+  {
+    "id": "DEF-26",
+    "repo": "apache/commons-io",
+    "license": "Apache-2.0",
+    "commitSha": "a07170bf8b29f2399a46afa94364856e58b4b5d6",
+    "baseCommitSha": "5b7a6fe89a9a393b6ef0b0c23e416c67800d7968",
+    "originalUrl": "https://github.com/apache/commons-io/commit/a07170bf8b29f2399a46afa94364856e58b4b5d6",
+    "neutralTitle": "Add strict mode validation to ValidatingObjectInputStream",
+    "neutralDescription": "Introduce Builder.setStrict(boolean) to recursively validate implemented interfaces and annotations during deserialization.",
+    "rootCause": "ValidatingObjectInputStream 新增 strict 模式仅在 resolveClass 中调用递归校验 check(result)，而在 resolveProxyClass 中仍仅对顶层接口名做浅层 checkTypeName，未递归校验动态代理接口的父接口与注解，存在 strict 反序列化白名单绕过安全风险。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/io/serialization/ValidatingObjectInputStream.java",
+        "startLine": 615,
+        "endLine": 621
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-26.patch"
+  },
+  {
+    "id": "DEF-27",
+    "repo": "apache/commons-io",
+    "license": "Apache-2.0",
+    "commitSha": "37cab2b8e2adf24fc5493812cb9dd41b90511098",
+    "baseCommitSha": "b6d09eb723a2c34bc0df7e42e4e13ebf718687c9",
+    "originalUrl": "https://github.com/apache/commons-io/commit/37cab2b8e2adf24fc5493812cb9dd41b90511098",
+    "neutralTitle": "Refactor CloseShieldChannel interface collection helper",
+    "neutralDescription": "Consolidate channel interface discovery into CloseShieldChannel.collectChannelInterfaces and update Javadoc.",
+    "rootCause": "CloseShieldChannel.collectChannelInterfaces 仅遍历当前类 type.getInterfaces() 而不沿 type.getSuperclass() 向上遍历继承链，导致通过抽象父类实现 Channel 子接口的具体通道类被 closeShield 包装后丢失父类接口。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/io/channels/CloseShieldChannel.java",
+        "startLine": 46,
+        "endLine": 54
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-27.patch"
+  },
+  {
+    "id": "DEF-28",
+    "repo": "apache/commons-lang",
+    "license": "Apache-2.0",
+    "commitSha": "6e02b0a4d22f376a9414ff0a73f00ad9ef265241",
+    "baseCommitSha": "9073a1e87c259f273a3ecf2ca7f3549530395909",
+    "originalUrl": "https://github.com/apache/commons-lang/commit/6e02b0a4d22f376a9414ff0a73f00ad9ef265241",
+    "neutralTitle": "Add Instants.toInstant null-handling helpers and reuse in millis conversions",
+    "neutralDescription": "Introduce null-safe toInstant overloads and call them in toEpochMillis and toMillisSince.",
+    "rootCause": "Instants.toMillisSince(Instant) 在 DurationUtils.since(instant2).toMillis() 溢出抛出 ArithmeticException 时，调用 toBound(instant2, Long.MIN_VALUE, Long.MAX_VALUE) 按 instant 本身正负返回极值；但 since(instant) 方向与 instant 相反（远古负 instant 对应极大正 Duration、遥远正 instant 对应极大负 Duration），导致溢出截断方向完全颠倒。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/lang3/time/Instants.java",
+        "startLine": 88,
+        "endLine": 95
+      }
+    ],
+    "crossFile": true,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-28.patch"
+  },
+  {
+    "id": "DEF-29",
+    "repo": "apache/commons-lang",
+    "license": "Apache-2.0",
+    "commitSha": "5d46a39e450f5dd69027329c9bc0542c113a04be",
+    "baseCommitSha": "e63e9c7902b5c9d0b79de9fdc1fb7f983f3eb4a8",
+    "originalUrl": "https://github.com/apache/commons-lang/commit/5d46a39e450f5dd69027329c9bc0542c113a04be",
+    "neutralTitle": "Guard character bounds before sampling in RandomStringUtils.random",
+    "neutralDescription": "Add early range validation in RandomStringUtils.random when letters or digits filtering is enabled.",
+    "rootCause": "RandomStringUtils.random 校验写成 if (digits && end <= ASCII_0 || letters && end <= ASCII_A)，当同时启用 letters=true 和 digits=true 且范围 [ASCII_0, ASCII_A) 合法包含数字字符时，因 letters && end <= ASCII_A 为真而错误抛出 IllegalArgumentException。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/lang3/RandomStringUtils.java",
+        "startLine": 295,
+        "endLine": 299
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-29.patch"
+  },
+  {
+    "id": "DEF-30",
+    "repo": "apache/commons-lang",
+    "license": "Apache-2.0",
+    "commitSha": "4a6a98432f57e6286ba48777268a26b68dfd9547",
+    "baseCommitSha": "e23f95374d89c828562c788b8373609d46dd5b07",
+    "originalUrl": "https://github.com/apache/commons-lang/commit/4a6a98432f57e6286ba48777268a26b68dfd9547",
+    "neutralTitle": "Simplify tail offset calculation in StringUtils.abbreviate",
+    "neutralDescription": "Return abbreviated suffix directly when remaining string length from offset fits within maxWidth.",
+    "rootCause": "StringUtils.abbreviate 中条件 if (strLen - offset <= maxWidth - abbrevMarkerLength) 使用 32 位 int 减法，当调用方传入极大负偏移量（如 offset = Integer.MIN_VALUE）时 strLen - offset 发生有符号整型溢出回绕为负数，导致错误走入尾部截断分支。",
+    "expectedLocations": [
+      {
+        "filePath": "src/main/java/org/apache/commons/lang3/StringUtils.java",
+        "startLine": 371,
+        "endLine": 374
+      }
+    ],
+    "crossFile": false,
+    "type": "DEFECT",
+    "needsReview": false,
+    "patchFile": "patches/DEF-30.patch"
+  },
+  {
+    "id": "CLN-01",
+    "repo": "spring-projects/spring-petclinic",
+    "license": "Apache-2.0",
+    "commitSha": "1312314e4ef7493f11596313d40c7ecb8429aed3",
+    "baseCommitSha": "9a5d50cf5343558e12b528f7299af8698fb753fc",
+    "originalUrl": "https://github.com/spring-projects/spring-petclinic/commit/1312314e4ef7493f11596313d40c7ecb8429aed3",
+    "neutralTitle": "Remove unused Vets local variable in VetController",
+    "neutralDescription": "Clean up an unreferenced local Vets instance in showVetList.",
+    "rootCause": "正常清理未使用的局部变量，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-01.patch"
+  },
+  {
+    "id": "CLN-02",
+    "repo": "spring-projects/spring-petclinic",
+    "license": "Apache-2.0",
+    "commitSha": "7f1af268ec0fc13d27f19b8d3fb58f0011fd1509",
+    "baseCommitSha": "2aa53f929d32b0d41e0fe0391b8385eabe9a3432",
+    "originalUrl": "https://github.com/spring-projects/spring-petclinic/commit/7f1af268ec0fc13d27f19b8d3fb58f0011fd1509",
+    "neutralTitle": "Remove redundant @Autowired on single constructor in PetTypeFormatter",
+    "neutralDescription": "Drop explicit @Autowired annotation on PetTypeFormatter single-constructor injection.",
+    "rootCause": "Spring 单构造器组件省略冗余 @Autowired 注解的常规清理，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-02.patch"
+  },
+  {
+    "id": "CLN-03",
+    "repo": "google/gson",
+    "license": "Apache-2.0",
+    "commitSha": "15ca7360379cf3c1502b59981569050489f2d73e",
+    "baseCommitSha": "455ca70ab72bac69ccdb87d960ee0dc9f29b48c9",
+    "originalUrl": "https://github.com/google/gson/commit/15ca7360379cf3c1502b59981569050489f2d73e",
+    "neutralTitle": "Use JDK Long.hashCode and Double.hashCode in JsonPrimitive",
+    "neutralDescription": "Replace manual bit-shifting hash calculations with standard JDK hashCode helpers in JsonPrimitive.",
+    "rootCause": "使用标准库 Long.hashCode / Double.hashCode 等价替换手写位运算，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-03.patch"
+  },
+  {
+    "id": "CLN-04",
+    "repo": "google/gson",
+    "license": "Apache-2.0",
+    "commitSha": "b8bc58254c4bc1c3ef93372c547ccc42b948dd56",
+    "baseCommitSha": "7c6a3152b293b2ba1175dfff659fb08c33721f30",
+    "originalUrl": "https://github.com/google/gson/commit/b8bc58254c4bc1c3ef93372c547ccc42b948dd56",
+    "neutralTitle": "Pre-size StringBuilder buffers for JSON string serialization",
+    "neutralDescription": "Introduce a shared 256-char initial StringBuilder helper across Gson, JsonElement, and TypeAdapter.",
+    "rootCause": "统一为 JSON 序列化 StringBuilder 设置 256 字符初始容量以减少扩容，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-04.patch"
+  },
+  {
+    "id": "CLN-05",
+    "repo": "apache/commons-io",
+    "license": "Apache-2.0",
+    "commitSha": "341c84821a31a6f0949002b013cf16992370a3eb",
+    "baseCommitSha": "f983c54af13af215cfd0995fc9563a3aee4dfc84",
+    "originalUrl": "https://github.com/apache/commons-io/commit/341c84821a31a6f0949002b013cf16992370a3eb",
+    "neutralTitle": "Delegate bulk write in RandomAccessFileOutputStream",
+    "neutralDescription": "Override write(byte[], int, int) in RandomAccessFileOutputStream to delegate directly to RandomAccessFile.",
+    "rootCause": "重写批量 write(byte[], int, int) 直接委托给底层 RandomAccessFile 提升吞吐，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-05.patch"
+  },
+  {
+    "id": "CLN-06",
+    "repo": "apache/commons-io",
+    "license": "Apache-2.0",
+    "commitSha": "e94225c62e47be1eba33d75f06e1f39bc0a66f10",
+    "baseCommitSha": "dc425431eb5b2cc154f3b380ebdbcefae6ca195d",
+    "originalUrl": "https://github.com/apache/commons-io/commit/e94225c62e47be1eba33d75f06e1f39bc0a66f10",
+    "neutralTitle": "Expose wrapped filter getter on NotFileFilter",
+    "neutralDescription": "Add getFileFilter() accessor and inline Objects.requireNonNull assignment in NotFileFilter.",
+    "rootCause": "新增只读 getter 并精简构造器空校验赋值，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-06.patch"
+  },
+  {
+    "id": "CLN-07",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "78983c5d80a6b7ac925b9ca6c2f39386fd7c013c",
+    "baseCommitSha": "135201902b54aa7621e26ec7e9802cbba29f72d1",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/78983c5d80a6b7ac925b9ca6c2f39386fd7c013c",
+    "neutralTitle": "Store bulkhead name on BulkheadFullException",
+    "neutralDescription": "Capture bulkheadName field and expose getBulkheadName() on BulkheadFullException.",
+    "rootCause": "在异常对象上记录触发舱壁名称并提供只读 getter，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-07.patch"
+  },
+  {
+    "id": "CLN-08",
+    "repo": "resilience4j/resilience4j",
+    "license": "Apache-2.0",
+    "commitSha": "c6306d4a4e92cc3c3b43bbe56340a0d59986e7c7",
+    "baseCommitSha": "13dd3c46b42db6e6a923173cf094a77e9d23b77a",
+    "originalUrl": "https://github.com/resilience4j/resilience4j/commit/c6306d4a4e92cc3c3b43bbe56340a0d59986e7c7",
+    "neutralTitle": "Add getCausingRateLimiterName to RequestNotPermitted",
+    "neutralDescription": "Record causingRateLimiter name in RequestNotPermitted and expose a getter for callers.",
+    "rootCause": "在限流异常上保存限流器名称并暴露只读 getter，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-08.patch"
+  },
+  {
+    "id": "CLN-09",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "cf24fe9fe4d2c12e1586e79eaca715fe021659c4",
+    "baseCommitSha": "3f4c9e80137f62ba3ba917794253d1237c530088",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/cf24fe9fe4d2c12e1586e79eaca715fe021659c4",
+    "neutralTitle": "Extract valueClass local variable in DefaultParameterHandler",
+    "neutralDescription": "Cache value.getClass() in a local final variable to avoid repeated calls during type handler lookup.",
+    "rootCause": "提取局部变量复用 value.getClass() 的等价重构，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-09.patch"
+  },
+  {
+    "id": "CLN-10",
+    "repo": "mybatis/mybatis-3",
+    "license": "Apache-2.0",
+    "commitSha": "0761b473fa2992ca4bdc79ac84ff80e8397a571b",
+    "baseCommitSha": "6e4bcb9d919f3fa3d566ff95d186c3cf833ed2f3",
+    "originalUrl": "https://github.com/mybatis/mybatis-3/commit/0761b473fa2992ca4bdc79ac84ff80e8397a571b",
+    "neutralTitle": "Rename nested lambda parameters in ResultSetWrapper.getTypeHandler",
+    "neutralDescription": "Rename shadowed computeIfAbsent lambda parameter k to colName and propType for clarity.",
+    "rootCause": "重命名嵌套 lambda 中遮蔽的同名参数 k 以提升可读性，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-10.patch"
+  },
+  {
+    "id": "CLN-11",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "8dd2535de9aa3504a8b4c27eb8ecb1a12256ecbf",
+    "baseCommitSha": "ffdb8106bccb285d1775af1e8b040bfce4588dc1",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/8dd2535de9aa3504a8b4c27eb8ecb1a12256ecbf",
+    "neutralTitle": "Increase keepaliveTime random variance in HikariPool",
+    "neutralDescription": "Adjust keepalive heartbeat jitter window from 10% to 20% of keepaliveTime.",
+    "rootCause": "将 keepalive 定时任务的随机抖动幅度从 10% 调整为 20% 以分散心跳尖峰，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-11.patch"
+  },
+  {
+    "id": "CLN-12",
+    "repo": "brettwooldridge/HikariCP",
+    "license": "Apache-2.0",
+    "commitSha": "f601340304901069495b9df16bde7b9f23ed2272",
+    "baseCommitSha": "69394742a6dd31583ae65d4a7536433401252b53",
+    "originalUrl": "https://github.com/brettwooldridge/HikariCP/commit/f601340304901069495b9df16bde7b9f23ed2272",
+    "neutralTitle": "Include pool limits in HikariPool debug stats log",
+    "neutralDescription": "Log configured maximumPoolSize and minimumIdle alongside runtime counts and trim redundant debug call.",
+    "rootCause": "在连接池 debug 状态日志中补充打印最大连接数与最小空闲数配置并精简冗余日志，无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-12.patch"
+  },
+  {
+    "id": "CLN-13",
+    "repo": "apache/commons-lang",
+    "license": "Apache-2.0",
+    "commitSha": "dd77599ecb2ebe57ae77349ec6c8fbde5a147a04",
+    "baseCommitSha": "fe616f3d3f05277e0cee1b39ad6ed591dddb1127",
+    "originalUrl": "https://github.com/apache/commons-lang/commit/dd77599ecb2ebe57ae77349ec6c8fbde5a147a04",
+    "neutralTitle": "Share reflection field filtering helper in AbstractReflection",
+    "neutralDescription": "Extract generic acceptField predicate overload in AbstractReflection and reuse it in ReflectionToStringBuilder.",
+    "rootCause": "将反射字段过滤逻辑抽取至 AbstractReflection 供子类复用，等价重构无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-13.patch"
+  },
+  {
+    "id": "CLN-14",
+    "repo": "apache/commons-lang",
+    "license": "Apache-2.0",
+    "commitSha": "dbd3d8afdb6e635797382fa055b85e9bd6a4ed20",
+    "baseCommitSha": "9845195a6e0ad7e343a1d7ac313eea876750343b",
+    "originalUrl": "https://github.com/apache/commons-lang/commit/dbd3d8afdb6e635797382fa055b85e9bd6a4ed20",
+    "neutralTitle": "Consolidate field name setter helper in ReflectionToStringBuilder",
+    "neutralDescription": "Unify include and exclude field name overloads using a BiConsumer setter helper in ReflectionToStringBuilder.",
+    "rootCause": "使用 BiConsumer 合并 ReflectionToStringBuilder 的 include/exclude 字段名辅助方法，等价重构无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-14.patch"
+  },
+  {
+    "id": "CLN-15",
+    "repo": "apache/commons-lang",
+    "license": "Apache-2.0",
+    "commitSha": "9845195a6e0ad7e343a1d7ac313eea876750343b",
+    "baseCommitSha": "3106acb36f60d51ed28da7b847fc11e2224149f8",
+    "originalUrl": "https://github.com/apache/commons-lang/commit/9845195a6e0ad7e343a1d7ac313eea876750343b",
+    "neutralTitle": "Pass left and right operands directly to ReflectionDiffBuilder.appendFields",
+    "neutralDescription": "Reuse local left and right references instead of calling private forwarding getters inside appendFields.",
+    "rootCause": "将已获取的 left/right 局部变量直接传给 appendFields 并移除内部转发 getter，等价重构无缺陷。",
+    "expectedLocations": [],
+    "crossFile": false,
+    "type": "CLEAN",
+    "needsReview": false,
+    "patchFile": "patches/CLN-15.patch"
+  }
+]

@@ -1,0 +1,19 @@
+diff --git a/src/main/java/org/apache/ibatis/parsing/XNode.java b/src/main/java/org/apache/ibatis/parsing/XNode.java
+index b5b7ac82..53f1d870 100644
+--- a/src/main/java/org/apache/ibatis/parsing/XNode.java
++++ b/src/main/java/org/apache/ibatis/parsing/XNode.java
+@@ -294,11 +294,12 @@ public class XNode {
+     }
+ 
+     NodeList nodeList = node.getChildNodes();
+-    if (nodeList == null || nodeList.getLength() == 0) {
++    int nodeLen = nodeList.getLength();
++    if (nodeList == null || nodeLen == 0) {
+       builder.append(" />\n");
+     } else {
+       builder.append(">\n");
+-      for (int i = 0, n = nodeList.getLength(); i < n; i++) {
++      for (int i = 0, n = nodeLen; i < n; i++) {
+         Node node = nodeList.item(i);
+         short nodeType = node.getNodeType();
+         if (nodeType == Node.ELEMENT_NODE) {

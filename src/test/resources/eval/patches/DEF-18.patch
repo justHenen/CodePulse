@@ -1,0 +1,31 @@
+diff --git a/src/main/java/org/apache/ibatis/builder/xml/XMLMapperBuilder.java b/src/main/java/org/apache/ibatis/builder/xml/XMLMapperBuilder.java
+index 78a25327..6943f9c4 100644
+--- a/src/main/java/org/apache/ibatis/builder/xml/XMLMapperBuilder.java
++++ b/src/main/java/org/apache/ibatis/builder/xml/XMLMapperBuilder.java
+@@ -405,6 +405,7 @@ public class XMLMapperBuilder extends BaseBuilder {
+         || "collection".equals(context.getName())
+         || "case".equals(context.getName())) {
+       if (context.getStringAttribute("select") == null) {
++        validateCollection(context, enclosingType);
+         ResultMap resultMap = resultMapElement(context, resultMappings, enclosingType);
+         return resultMap.getId();
+       }
+@@ -412,6 +413,18 @@ public class XMLMapperBuilder extends BaseBuilder {
+     return null;
+   }
+ 
++  protected void validateCollection(XNode context, Class<?> enclosingType) {
++    if ("collection".equals(context.getName()) && context.getStringAttribute("resultMap") == null
++      && context.getStringAttribute("resultType") == null) {
++      MetaClass metaResultType = MetaClass.forClass(enclosingType, configuration.getReflectorFactory());
++      String property = context.getStringAttribute("property");
++      if (!metaResultType.hasSetter(property)) {
++        throw new BuilderException(
++          "Ambiguous collection type for property '" + property + "'. You must specify 'resultType' or 'resultMap'.");
++      }
++    }
++  }
++
+   private void bindMapperForNamespace() {
+     String namespace = builderAssistant.getCurrentNamespace();
+     if (namespace != null) {

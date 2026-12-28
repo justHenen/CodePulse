@@ -1,0 +1,88 @@
+diff --git a/src/main/java/org/apache/commons/lang3/builder/AbstractReflection.java b/src/main/java/org/apache/commons/lang3/builder/AbstractReflection.java
+index 16f73733..df7f248e 100644
+--- a/src/main/java/org/apache/commons/lang3/builder/AbstractReflection.java
++++ b/src/main/java/org/apache/commons/lang3/builder/AbstractReflection.java
+@@ -24,6 +24,7 @@
+ import java.util.Collection;
+ import java.util.Comparator;
+ import java.util.Objects;
++import java.util.function.Predicate;
+ import java.util.function.Supplier;
+ 
+ import org.apache.commons.lang3.ArraySorter;
+@@ -130,10 +131,7 @@ public B setForceAccessible(final boolean forceAccessible) {
+      * @return whether the field is eligible before checking exclusion lists and annotations.
+      */
+     static boolean acceptField(final Field field, final boolean useTransients) {
+-        final int modifiers = field.getModifiers();
+-        return !Modifier.isStatic(modifiers)
+-                && (useTransients || !Modifier.isTransient(modifiers))
+-                && field.getName().indexOf(ClassUtils.INNER_CLASS_SEPARATOR_CHAR) < 0;
++        return acceptField(field, Boolean.valueOf(useTransients), Boolean::booleanValue, ignored -> false);
+     }
+ 
+     /**
+@@ -148,6 +146,24 @@ static boolean acceptField(final Field field, final boolean useTransients, final
+         return acceptField(field, useTransients) && !ArrayUtils.contains(excludeFields, field.getName());
+     }
+ 
++    /**
++     * Rejects field names containing {@code $}, then checks the transient and static modifiers in that order.
++     * Passing the settings separately lets callers reuse predicates without capturing the builder or flag for each field.
++     *
++     * @param <T> the type of the settings.
++     * @param field the field to test.
++     * @param settings the source of the inclusion settings.
++     * @param useTransients tests whether to include transient fields.
++     * @param useStatics tests whether to include static fields.
++     * @return whether the field is eligible before checking field lists and annotations.
++     */
++    static <T> boolean acceptField(final Field field, final T settings, final Predicate<T> useTransients, final Predicate<T> useStatics) {
++        final int modifiers = field.getModifiers();
++        return field.getName().indexOf(ClassUtils.INNER_CLASS_SEPARATOR_CHAR) < 0
++                && (!Modifier.isTransient(modifiers) || useTransients.test(settings))
++                && (!Modifier.isStatic(modifiers) || useStatics.test(settings));
++    }
++
+     /**
+      * Tests whether a field's name occurs in a sorted array of names.
+      *
+diff --git a/src/main/java/org/apache/commons/lang3/builder/ReflectionToStringBuilder.java b/src/main/java/org/apache/commons/lang3/builder/ReflectionToStringBuilder.java
+index 44c134d8..c8ed44dc 100644
+--- a/src/main/java/org/apache/commons/lang3/builder/ReflectionToStringBuilder.java
++++ b/src/main/java/org/apache/commons/lang3/builder/ReflectionToStringBuilder.java
+@@ -18,12 +18,10 @@
+ package org.apache.commons.lang3.builder;
+ 
+ import java.lang.reflect.Field;
+-import java.lang.reflect.Modifier;
+ import java.util.Collection;
+ import java.util.function.BiConsumer;
+ 
+ import org.apache.commons.lang3.ArrayUtils;
+-import org.apache.commons.lang3.ClassUtils;
+ 
+ /**
+  * Assists in implementing {@link Object#toString()} methods using reflection.
+@@ -562,19 +560,8 @@ public <T> ReflectionToStringBuilder(
+      * @return Whether or not to append the given {@link Field}.
+      */
+     protected boolean accept(final Field field) {
+-        if (field.getName().indexOf(ClassUtils.INNER_CLASS_SEPARATOR_CHAR) != -1) {
+-            // Reject field from inner class.
+-            return false;
+-        }
+-        if (Modifier.isTransient(field.getModifiers()) && !isAppendTransients()) {
+-            // Reject transient fields.
+-            return false;
+-        }
+-        if (Modifier.isStatic(field.getModifiers()) && !isAppendStatics()) {
+-            // Reject static fields.
+-            return false;
+-        }
+-        if (containsFieldName(excludeFieldNames, field)) {
++        if (!acceptField(field, this, ReflectionToStringBuilder::isAppendTransients, ReflectionToStringBuilder::isAppendStatics)
++                || containsFieldName(excludeFieldNames, field)) {
+             return false;
+         }
+         if (ArrayUtils.isNotEmpty(includeFieldNames)) {

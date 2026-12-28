@@ -1,0 +1,47 @@
+diff --git a/src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java b/src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java
+index de19d2a..f0e3259 100644
+--- a/src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java
++++ b/src/main/java/org/apache/commons/io/output/FileWriterWithEncoding.java
+@@ -73,7 +73,7 @@ public class FileWriterWithEncoding extends ProxyWriter {
+      * FileWriterWithEncoding w = FileWriterWithEncoding.builder()
+      *   .setPath(path)
+      *   .setAppend(false)
+-     *   .setCharsetEncoder(StandardCharsets.UTF_8)
++     *   .setCharset(StandardCharsets.UTF_8)
+      *   .get();}
+      * </pre>
+      *
+@@ -125,9 +125,6 @@ public FileWriterWithEncoding get() throws IOException {
+         }
+ 
+         private Object getEncoder() {
+-            if (charsetEncoder != null && getCharset() != null && !charsetEncoder.charset().equals(getCharset())) {
+-                throw new IllegalStateException(String.format("Mismatched Charset(%s) and CharsetEncoder(%s)", getCharset(), charsetEncoder.charset()));
+-            }
+             return charsetEncoder != null ? charsetEncoder : getCharset();
+         }
+ 
+@@ -142,6 +139,13 @@ public Builder setAppend(final boolean append) {
+             return this;
+         }
+ 
++        @Override
++        public Builder setCharset(final Charset charset) {
++            super.setCharset(charset);
++            charsetEncoder = getCharset().newEncoder();
++            return this;
++        }
++
+         /**
+          * Sets charsetEncoder to use for encoding.
+          *
+@@ -150,6 +154,9 @@ public Builder setAppend(final boolean append) {
+          */
+         public Builder setCharsetEncoder(final CharsetEncoder charsetEncoder) {
+             this.charsetEncoder = charsetEncoder;
++            if (charsetEncoder != null) {
++                super.setCharset(charsetEncoder.charset());
++            }
+             return this;
+         }
+ 

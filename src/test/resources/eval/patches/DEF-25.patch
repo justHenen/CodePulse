@@ -1,0 +1,243 @@
+diff --git a/src/main/java/org/apache/commons/io/build/AbstractStreamBuilder.java b/src/main/java/org/apache/commons/io/build/AbstractStreamBuilder.java
+index 50505d9..7885db3 100644
+--- a/src/main/java/org/apache/commons/io/build/AbstractStreamBuilder.java
++++ b/src/main/java/org/apache/commons/io/build/AbstractStreamBuilder.java
+@@ -122,6 +122,20 @@ public int getBufferSizeDefault() {
+         return bufferSizeDefault;
+     }
+ 
++    /**
++     * Gets a byte array from the origin.
++     *
++     * @return A byte array.
++     * @throws IllegalStateException         if the {@code origin} is {@code null}.
++     * @throws UnsupportedOperationException if the origin cannot be converted to a byte array.
++     * @throws IOException                   if an I/O error occurs.
++     * @see AbstractOrigin#getByteArray()
++     * @since 2.22.0
++     */
++    public byte[] getByteArray() throws IOException {
++        return checkOrigin().getByteArray();
++    }
++
+     /**
+      * Gets a Channel from the origin with OpenOption[].
+      *
+@@ -202,7 +216,7 @@ public InputStream getInputStream() throws IOException {
+     /**
+      * Gets the OpenOption array.
+      *
+-     * @return the OpenOption array.
++     * @return the OpenOption array, this is not a defensive copy, modify at your own risk.
+      */
+     public OpenOption[] getOpenOptions() {
+         return openOptions;
+@@ -388,7 +402,7 @@ protected B setCharsetDefault(final Charset defaultCharset) {
+     }
+ 
+     /**
+-     * Sets the OpenOption[].
++     * Sets the OpenOption array.
+      * <p>
+      * Normally used with InputStream, OutputStream, and Writer.
+      * </p>
+@@ -396,7 +410,7 @@ protected B setCharsetDefault(final Charset defaultCharset) {
+      * Subclasses may ignore this setting.
+      * </p>
+      *
+-     * @param openOptions the OpenOption[] name, null resets to the default.
++     * @param openOptions the OpenOption[] name, null resets to the default, a defensive copy is made.
+      * @return {@code this} instance.
+      * @since 2.13.0
+      * @see #setInputStream(InputStream)
+@@ -404,7 +418,7 @@ protected B setCharsetDefault(final Charset defaultCharset) {
+      * @see #setWriter(Writer)
+      */
+     public B setOpenOptions(final OpenOption... openOptions) {
+-        this.openOptions = openOptions != null ? openOptions : DEFAULT_OPEN_OPTIONS;
++        this.openOptions = openOptions != null ? openOptions.clone() : DEFAULT_OPEN_OPTIONS;
+         return asThis();
+     }
+ 
+diff --git a/src/main/java/org/apache/commons/io/channels/ByteArraySeekableByteChannel.java b/src/main/java/org/apache/commons/io/channels/ByteArraySeekableByteChannel.java
+index 72b77ec..3edfd3c 100644
+--- a/src/main/java/org/apache/commons/io/channels/ByteArraySeekableByteChannel.java
++++ b/src/main/java/org/apache/commons/io/channels/ByteArraySeekableByteChannel.java
+@@ -24,12 +24,16 @@
+ import java.io.IOException;
+ import java.nio.ByteBuffer;
+ import java.nio.channels.ClosedChannelException;
++import java.nio.channels.NonWritableChannelException;
+ import java.nio.channels.SeekableByteChannel;
++import java.nio.file.OpenOption;
++import java.nio.file.StandardOpenOption;
+ import java.util.Arrays;
+ import java.util.Objects;
+ import java.util.concurrent.locks.ReentrantLock;
+ 
+ import org.apache.commons.io.IOUtils;
++import org.apache.commons.io.build.AbstractStreamBuilder;
+ 
+ /**
+  * A {@link SeekableByteChannel} implementation backed by a byte array.
+@@ -38,13 +42,65 @@
+  * and it's not possible to {@link #position(long) set the position} or {@link #truncate(long) truncate} to a value bigger than that. The raw internal buffer is
+  * accessed via {@link ByteArraySeekableByteChannel#array()}.
+  * </p>
++ * <p>
++ * Building a read-only channel from an existing byte array is supported with:
++ * </p>
++ * <pre>{@code
++ * try (ByteArraySeekableByteChannel channel = ByteArraySeekableByteChannel.builder()
++ *               .setByteArray(...)
++ *               .setOpenOptions(StandardOpenOption.READ)
++ *               .get()) {
++ *               // read from channel
++ * }
++ * }</pre>
+  *
+  * @since 2.21.0
+  */
+ public class ByteArraySeekableByteChannel implements SeekableByteChannel {
+ 
++    /**
++     * Builds for {@link ByteArraySeekableByteChannel}.
++     * <p>
++     * Building a read-only channel from an existing byte array is supported with:
++     * </p>
++     * <pre>{@code
++     * try (ByteArraySeekableByteChannel channel = ByteArraySeekableByteChannel.builder()
++     *               .setByteArray(...)
++     *               .setOpenOptions(StandardOpenOption.READ)
++     *               .get()) {
++     *               // read from channel
++     * }
++     * }</pre>
++     *
++     * @since 2.22.0
++     */
++    public static class Builder extends AbstractStreamBuilder<ByteArraySeekableByteChannel, Builder> {
++
++        /**
++         * Constructs a new builder for {@link ByteArraySeekableByteChannel}.
++         */
++        public Builder() {
++            setByteArray(IOUtils.EMPTY_BYTE_ARRAY);
++        }
++
++        @Override
++        public ByteArraySeekableByteChannel get() throws IOException {
++            return new ByteArraySeekableByteChannel(this);
++        }
++    }
++
+     private static final int RESIZE_LIMIT = Integer.MAX_VALUE >> 1;
+ 
++    /**
++     * Constructs a new builder for {@link ByteArraySeekableByteChannel}.
++     *
++     * @return a new builder for {@link ByteArraySeekableByteChannel}.
++     * @since 2.22.0
++     */
++    public static Builder builder() {
++        return new Builder();
++    }
++
+     /**
+      * Constructs a new channel backed directly by the given byte array.
+      *
+@@ -65,11 +121,11 @@ public static ByteArraySeekableByteChannel wrap(final byte[] bytes) {
+         Objects.requireNonNull(bytes, "bytes");
+         return new ByteArraySeekableByteChannel(bytes);
+     }
+-
+     private byte[] data;
+     private volatile boolean closed;
+     private long position;
+     private int size;
++    private final boolean isWritable;
+     private final ReentrantLock lock = new ReentrantLock();
+ 
+     /**
+@@ -84,9 +140,19 @@ public ByteArraySeekableByteChannel() {
+         this(IOUtils.DEFAULT_BUFFER_SIZE);
+     }
+ 
++    private ByteArraySeekableByteChannel(final Builder builder) throws IOException {
++        this.data = builder.getByteArray();
++        this.size = data.length;
++        final OpenOption[] openOptions = builder.getOpenOptions();
++        Arrays.sort(openOptions);
++        this.isWritable = openOptions.length == 0 || Arrays.binarySearch(openOptions, StandardOpenOption.WRITE) >= 0
++                || Arrays.binarySearch(openOptions, StandardOpenOption.APPEND) >= 0;
++    }
++
+     private ByteArraySeekableByteChannel(final byte[] data) {
+         this.data = data;
+         this.size = data.length;
++        this.isWritable = true;
+     }
+ 
+     /**
+@@ -103,6 +169,7 @@ public ByteArraySeekableByteChannel(final int size) {
+             throw new IllegalArgumentException("Size must be non-negative");
+         }
+         this.data = new byte[size];
++        this.isWritable = true;
+     }
+ 
+     /**
+@@ -129,6 +196,12 @@ private void checkRange(final long newSize, final String method) {
+         }
+     }
+ 
++    private void checkWritable() {
++        if (!isWritable) {
++            throw new NonWritableChannelException();
++        }
++    }
++
+     @Override
+     public void close() {
+         closed = true;
+@@ -237,6 +310,7 @@ public byte[] toByteArray() {
+     @Override
+     public SeekableByteChannel truncate(final long newSize) throws ClosedChannelException {
+         checkOpen();
++        checkWritable();
+         checkRange(newSize, "truncate()");
+         lock.lock();
+         try {
+@@ -255,6 +329,8 @@ public SeekableByteChannel truncate(final long newSize) throws ClosedChannelExce
+     @Override
+     public int write(final ByteBuffer b) throws IOException {
+         checkOpen();
++        checkWritable();
++        //
+         if (position > Integer.MAX_VALUE) {
+             throw new IOException("position > Integer.MAX_VALUE");
+         }
+diff --git a/src/main/java/org/apache/commons/io/input/UnsynchronizedByteArrayInputStream.java b/src/main/java/org/apache/commons/io/input/UnsynchronizedByteArrayInputStream.java
+index 95f0805..96c47e7 100644
+--- a/src/main/java/org/apache/commons/io/input/UnsynchronizedByteArrayInputStream.java
++++ b/src/main/java/org/apache/commons/io/input/UnsynchronizedByteArrayInputStream.java
+@@ -92,10 +92,6 @@ public Builder() {
+             // empty
+         }
+ 
+-        private byte[] checkOriginByteArray() throws IOException {
+-            return checkOrigin().getByteArray();
+-        }
+-
+         /**
+          * Builds a new {@link UnsynchronizedByteArrayInputStream}.
+          * <p>
+@@ -207,7 +203,7 @@ private static int requireNonNegative(final int value, final String name) {
+     private int markedOffset;
+ 
+     private UnsynchronizedByteArrayInputStream(final Builder builder) throws IOException {
+-        this(builder.checkOriginByteArray(), builder.offset, builder.length);
++        this(builder.getByteArray(), builder.offset, builder.length);
+     }
+ 
+     /**

@@ -1,0 +1,18 @@
+diff --git a/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java b/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java
+index 02526d0..0e1da4e 100644
+--- a/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java
++++ b/src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java
+@@ -505,8 +505,11 @@ public abstract class ProxyConnection implements Connection
+    public void setSchema(String schema) throws SQLException
+    {
+       delegate.setSchema(schema);
+-      dbschema = schema;
+-      dirtyBits |= DIRTY_BIT_SCHEMA;
++      var appliedSchema = delegate.getSchema();
++      if (appliedSchema != null && !appliedSchema.equals(dbschema)) {
++         dirtyBits |= DIRTY_BIT_SCHEMA;
++      }
++      dbschema = appliedSchema;
+    }
+ 
+    /** {@inheritDoc} */

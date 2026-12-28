@@ -1,0 +1,15 @@
+diff --git a/src/main/java/com/zaxxer/hikari/pool/HikariPool.java b/src/main/java/com/zaxxer/hikari/pool/HikariPool.java
+index 002fcd6..765ed98 100644
+--- a/src/main/java/com/zaxxer/hikari/pool/HikariPool.java
++++ b/src/main/java/com/zaxxer/hikari/pool/HikariPool.java
+@@ -493,8 +493,8 @@ public final class HikariPool extends PoolBase implements HikariPoolMXBean, IBag
+ 
+          final long keepaliveTime = config.getKeepaliveTime();
+          if (keepaliveTime > 0) {
+-            // variance up to 10% of the heartbeat time
+-            final var variance = ThreadLocalRandom.current().nextLong(keepaliveTime / 10);
++            // variance up to 20% of the heartbeat time
++            final var variance = ThreadLocalRandom.current().nextLong(keepaliveTime / 5);
+             final var heartbeatTime = keepaliveTime - variance;
+             poolEntry.setKeepalive(houseKeepingExecutorService.scheduleWithFixedDelay(new KeepaliveTask(poolEntry), heartbeatTime, heartbeatTime, MILLISECONDS));
+          }
