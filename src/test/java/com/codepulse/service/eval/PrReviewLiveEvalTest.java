@@ -28,6 +28,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,21 +49,28 @@ import static org.assertj.core.api.Assertions.assertThat;
  *     <li>{@code -Dcodepulse.eval.runs=N}：重复运行轮次（默认 1）；</li>
  *     <li>{@code -Dcodepulse.eval.cases=DEF-01,DEF-08,CLN-01}：仅运行指定样例 ID 子集；</li>
  *     <li>{@code -Dcodepulse.eval.reposDir=work/eval}：本地开源仓库浅克隆目录；</li>
- *     <li>{@code -Dcodepulse.eval.model=...}：可选覆盖主推理模型名。</li>
+ *     <li>{@code -Dcodepulse.eval.model=...}：可选覆盖主推理模型名（优先级高于 {@code LLM_CHAT_MODEL} 与旧变量 {@code SILICONFLOW_CHAT_MODEL}）；</li>
+ *     <li>{@code -Dllm.base.url=...} 与 {@code -Dllm.api.key=...}（或环境变量 {@code LLM_BASE_URL} + {@code LLM_API_KEY}）：可选独立 Chat 网关，成对生效，留空回退硅基流动配置。</li>
  * </ul>
  */
 @EnabledIfSystemProperty(named = "codepulse.eval.live", matches = "true")
 class PrReviewLiveEvalTest {
 
     private static final Logger log = LoggerFactory.getLogger(PrReviewLiveEvalTest.class);
-    private static final Map<String, String> DOT_ENV = loadDotEnvIfPresent();
 
     @Test
     void runLiveDiffOnlyVsAgentEvaluation() throws Exception {
-        String apiKey = resolveConfig("siliconflow.api.key", "SILICONFLOW_API_KEY", "");
-        assertThat(apiKey)
-                .as("启用 live 评测时必须通过环境变量 SILICONFLOW_API_KEY 或 -Dsiliconflow.api.key 提供模型密钥")
-                .isNotBlank();
+        // 1. 装配真实生产评审引擎（不依赖 Spring 上下文、MySQL 或 Qdrant；仅 Live 模式按需读取 .env）
+        AiProperties aiProperties = assembleAiProperties(
+                System::getProperty,
+                System::getenv,
+                loadDotEnvIfPresent()
+        );
+        CodePulseProperties codePulseProperties = new CodePulseProperties();
+        LlmChatService llmChatService = new LlmChatService(aiProperties, new AiConcurrencyGuard(codePulseProperties));
+        assertThat(llmChatService.isApiKeyConfigured())
+                .as("启用 live 评测时必须成对提供独立 Chat 网关（LLM_BASE_URL + LLM_API_KEY），或留空二者并回退提供 SILICONFLOW_API_KEY")
+                .isTrue();
 
         int runs = Math.max(1, Integer.parseInt(System.getProperty("codepulse.eval.runs", "1").trim()));
         Path reposDir = Path.of(System.getProperty("codepulse.eval.reposDir", "work/eval"));
@@ -78,24 +86,6 @@ class PrReviewLiveEvalTest {
                 .as("按 -Dcodepulse.eval.cases 过滤后至少应包含 1 个评测样例")
                 .isNotEmpty();
 
-        // 1. 装配真实生产评审引擎（不依赖 Spring 上下文、MySQL 或 Qdrant）
-        AiProperties aiProperties = new AiProperties();
-        aiProperties.getSiliconflow().setApiKey(apiKey);
-        aiProperties.getSiliconflow().setBaseUrl(
-                resolveConfig("siliconflow.base.url", "SILICONFLOW_BASE_URL", aiProperties.getSiliconflow().getBaseUrl()));
-        aiProperties.getSiliconflow().setChatModel(
-                resolveConfig("codepulse.eval.model", "SILICONFLOW_CHAT_MODEL", aiProperties.getSiliconflow().getChatModel()));
-        String enableThinkingRaw = resolveConfig("codepulse.eval.enableThinking", "LLM_ENABLE_THINKING", "");
-        if (!enableThinkingRaw.isBlank()) {
-            aiProperties.getSiliconflow().setEnableThinking(Boolean.parseBoolean(enableThinkingRaw));
-        }
-        String thinkingBudgetRaw = resolveConfig("codepulse.eval.thinkingBudget", "LLM_THINKING_BUDGET", "");
-        if (!thinkingBudgetRaw.isBlank()) {
-            aiProperties.getSiliconflow().setThinkingBudget(Integer.parseInt(thinkingBudgetRaw));
-        }
-
-        CodePulseProperties codePulseProperties = new CodePulseProperties();
-        LlmChatService llmChatService = new LlmChatService(aiProperties, new AiConcurrencyGuard(codePulseProperties));
         PrReviewEngine reviewEngine = new PrReviewEngine(llmChatService, objectMapper);
         UnifiedDiffParser diffParser = new UnifiedDiffParser();
 
@@ -235,16 +225,116 @@ class PrReviewLiveEvalTest {
                 .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
-    private String resolveConfig(String propKey, String envKey, String defaultValue) {
-        String prop = System.getProperty(propKey);
+    /**
+     * 按优先级装配 Live 评测所需的 {@link AiProperties}（不直接读取系统环境或 {@code .env}，便于离线单测隔离验证）。
+     * <p>
+     * 规则：
+     * <ul>
+     *     <li>独立 Chat 网关：{@code llm.base.url}/{@code LLM_BASE_URL} 与 {@code llm.api.key}/{@code LLM_API_KEY}
+     *         按 {@code -D} &gt; 进程环境变量 &gt; {@code dotEnv} 取首个已定义值（显式空白 trim 后仍覆盖低优先级，防止旧密钥串发至新地址）；</li>
+     *     <li>回退网关（兼容旧配置）：{@code siliconflow.base.url}/{@code SILICONFLOW_BASE_URL} 与 {@code siliconflow.api.key}/{@code SILICONFLOW_API_KEY}；</li>
+     *     <li>主推理模型优先级：显式 {@code -Dcodepulse.eval.model} &gt; 环境变量 {@code LLM_CHAT_MODEL} &gt; 旧环境变量 {@code SILICONFLOW_CHAT_MODEL}
+     *         &gt; {@code dotEnv} 中 {@code LLM_CHAT_MODEL} &gt; {@code dotEnv} 中 {@code SILICONFLOW_CHAT_MODEL} &gt; 默认值。</li>
+     * </ul>
+     *
+     * @param propertyLookup JVM 系统属性查询函数
+     * @param envLookup      进程环境变量查询函数
+     * @param dotEnv         可选 {@code .env} 键值映射（离线测试可传空 Map）
+     * @return 装配完成的 {@link AiProperties}
+     */
+    static AiProperties assembleAiProperties(UnaryOperator<String> propertyLookup,
+                                             UnaryOperator<String> envLookup,
+                                             Map<String, String> dotEnv) {
+        AiProperties aiProperties = new AiProperties();
+        aiProperties.getLlm().setBaseUrl(
+                resolveDefinedConfig("llm.base.url", "LLM_BASE_URL", "", propertyLookup, envLookup, dotEnv));
+        aiProperties.getLlm().setApiKey(
+                resolveDefinedConfig("llm.api.key", "LLM_API_KEY", "", propertyLookup, envLookup, dotEnv));
+        aiProperties.getSiliconflow().setApiKey(
+                resolveConfig("siliconflow.api.key", "SILICONFLOW_API_KEY", "", propertyLookup, envLookup, dotEnv));
+        aiProperties.getSiliconflow().setBaseUrl(
+                resolveConfig("siliconflow.base.url", "SILICONFLOW_BASE_URL",
+                        aiProperties.getSiliconflow().getBaseUrl(), propertyLookup, envLookup, dotEnv));
+        aiProperties.getSiliconflow().setChatModel(
+                resolveChatModel(aiProperties.getSiliconflow().getChatModel(), propertyLookup, envLookup, dotEnv));
+        String enableThinkingRaw = resolveConfig(
+                "codepulse.eval.enableThinking", "LLM_ENABLE_THINKING", "", propertyLookup, envLookup, dotEnv);
+        if (!enableThinkingRaw.isBlank()) {
+            aiProperties.getSiliconflow().setEnableThinking(Boolean.parseBoolean(enableThinkingRaw));
+        }
+        String thinkingBudgetRaw = resolveConfig(
+                "codepulse.eval.thinkingBudget", "LLM_THINKING_BUDGET", "", propertyLookup, envLookup, dotEnv);
+        if (!thinkingBudgetRaw.isBlank()) {
+            aiProperties.getSiliconflow().setThinkingBudget(Integer.parseInt(thinkingBudgetRaw));
+        }
+        return aiProperties;
+    }
+
+    private static String resolveChatModel(String defaultValue,
+                                           UnaryOperator<String> propertyLookup,
+                                           UnaryOperator<String> envLookup,
+                                           Map<String, String> dotEnv) {
+        String prop = propertyLookup != null ? propertyLookup.apply("codepulse.eval.model") : null;
         if (prop != null && !prop.isBlank()) {
             return prop.trim();
         }
-        String env = System.getenv(envKey);
+        String envLlm = envLookup != null ? envLookup.apply("LLM_CHAT_MODEL") : null;
+        if (envLlm != null && !envLlm.isBlank()) {
+            return envLlm.trim();
+        }
+        String envLegacy = envLookup != null ? envLookup.apply("SILICONFLOW_CHAT_MODEL") : null;
+        if (envLegacy != null && !envLegacy.isBlank()) {
+            return envLegacy.trim();
+        }
+        if (dotEnv != null) {
+            String dotEnvLlm = dotEnv.get("LLM_CHAT_MODEL");
+            if (dotEnvLlm != null && !dotEnvLlm.isBlank()) {
+                return dotEnvLlm.trim();
+            }
+            String dotEnvLegacy = dotEnv.get("SILICONFLOW_CHAT_MODEL");
+            if (dotEnvLegacy != null && !dotEnvLegacy.isBlank()) {
+                return dotEnvLegacy.trim();
+            }
+        }
+        return defaultValue;
+    }
+
+    private static String resolveDefinedConfig(String propKey,
+                                               String envKey,
+                                               String defaultValue,
+                                               UnaryOperator<String> propertyLookup,
+                                               UnaryOperator<String> envLookup,
+                                               Map<String, String> dotEnv) {
+        String prop = propertyLookup != null ? propertyLookup.apply(propKey) : null;
+        if (prop != null) {
+            return prop.trim();
+        }
+        String env = envLookup != null ? envLookup.apply(envKey) : null;
+        if (env != null) {
+            return env.trim();
+        }
+        if (dotEnv != null && dotEnv.containsKey(envKey)) {
+            String fromDotEnv = dotEnv.get(envKey);
+            return fromDotEnv == null ? "" : fromDotEnv.trim();
+        }
+        return defaultValue;
+    }
+
+    private static String resolveConfig(String propKey,
+                                        String envKey,
+                                        String defaultValue,
+                                        UnaryOperator<String> propertyLookup,
+                                        UnaryOperator<String> envLookup,
+                                        Map<String, String> dotEnv) {
+        String prop = propertyLookup != null ? propertyLookup.apply(propKey) : null;
+        if (prop != null && !prop.isBlank()) {
+            return prop.trim();
+        }
+        String env = envLookup != null ? envLookup.apply(envKey) : null;
         if (env != null && !env.isBlank()) {
             return env.trim();
         }
-        String fromDotEnv = DOT_ENV.get(envKey);
+        String fromDotEnv = dotEnv != null ? dotEnv.get(envKey) : null;
         if (fromDotEnv != null && !fromDotEnv.isBlank()) {
             return fromDotEnv.trim();
         }

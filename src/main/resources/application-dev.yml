@@ -19,6 +19,9 @@ spring:
       request-timeout: 300000
 
 ai:
+  llm:
+    base-url: ${LLM_BASE_URL:}
+    api-key: ${LLM_API_KEY:}
   siliconflow:
     api-key: ${SILICONFLOW_API_KEY:}
     base-url: ${SILICONFLOW_BASE_URL:https://api.siliconflow.cn/v1}

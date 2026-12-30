@@ -1,16 +1,23 @@
 package com.codepulse.config;
 
 import lombok.Data;
+import lombok.ToString;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * AI 大模型网关（硅基流动 OpenAI 兼容协议）与 Qdrant 向量数据库配置属性载体。
+ * AI 大模型网关（含可选独立 Chat 网关与硅基流动 OpenAI 兼容协议）与 Qdrant 向量数据库配置属性载体。
  */
 @Data
 @Component
 @ConfigurationProperties(prefix = "ai")
 public class AiProperties {
+
+    /**
+     * 可选独立 Chat 网关配置节（仅作用于同步问答、流式 SSE 与 PR Tool Calling；
+     * 需 {@code baseUrl} 与 {@code apiKey} 成对配置生效，不影响 Embedding、Rerank 与 Qdrant）。
+     */
+    private Llm llm = new Llm();
 
     /**
      * 硅基流动网关配置节。
@@ -28,14 +35,33 @@ public class AiProperties {
     private Retrieval retrieval = new Retrieval();
 
     /**
+     * 可选独立 Chat 网关连接配置（与 {@link SiliconFlow} 隔离，仅用于对话推理）。
+     */
+    @Data
+    public static class Llm {
+
+        /**
+         * 独立 Chat 网关 OpenAI 兼容协议基础地址（留空且 {@link #apiKey} 同时留空时回退至硅基流动网关）。
+         */
+        private String baseUrl = "";
+
+        /**
+         * 独立 Chat 网关 API Key（须与 {@link #baseUrl} 成对配置；排除出 {@code toString()} 以防密钥泄漏）。
+         */
+        @ToString.Exclude
+        private String apiKey = "";
+    }
+
+    /**
      * 硅基流动模型与向量化配置。
      */
     @Data
     public static class SiliconFlow {
 
         /**
-         * 硅基流动 API Key（留空时不阻断应用启动，实际调用模型时友好返回 503）。
+         * 硅基流动 API Key（留空时不阻断应用启动，实际调用模型时友好返回 503；排除出 {@code toString()} 以防密钥泄漏）。
          */
+        @ToString.Exclude
         private String apiKey = "";
 
         /**
@@ -116,8 +142,9 @@ public class AiProperties {
         private String url = "http://127.0.0.1:6335";
 
         /**
-         * Qdrant 请求头 {@code api-key} 鉴权密钥。
+         * Qdrant 请求头 {@code api-key} 鉴权密钥（排除出 {@code toString()} 以防密钥泄漏）。
          */
+        @ToString.Exclude
         private String apiKey = "";
 
         /**

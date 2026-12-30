@@ -19,16 +19,21 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * 基于 LangChain4j（硅基流动 OpenAI 兼容协议）的对话与流式推理服务。
+ * 基于 LangChain4j（OpenAI 兼容协议）的对话与流式推理服务。
  * <p>
- * 统一遵循懒加载与 Fail-Closed 原则（未配 {@code SILICONFLOW_API_KEY} 返回 503）：
+ * 统一遵循懒加载与 Fail-Closed 原则，支持可选独立 Chat 网关（{@code LLM_BASE_URL} + {@code LLM_API_KEY} 成对生效；
+ * 二者均留空时回退至 {@code SILICONFLOW_BASE_URL} + {@code SILICONFLOW_API_KEY}；仅配单项时懒校验返回 503 且不发请求）：
  * <ul>
  *     <li>主推理模型（默认 {@code deepseek-ai/DeepSeek-V4.1-Flash}）：用于 PR 四维度深度审查与多步 Tool Calling Agent，默认开启 {@code returnThinking/sendThinking} 透传 {@code reasoning_content}；</li>
  *     <li>流式主推理模型（{@link OpenAiStreamingChatModel}）：用于架构问答 SSE 逐 Token 推送，默认关闭思考链（{@code streamEnableThinking=false}）以降低首字延迟（TTFT）。</li>
@@ -51,22 +56,25 @@ public class LlmChatService {
     private volatile String cachedStreamingFingerprint;
 
     /**
-     * 判断当前是否已配置非空硅基流动 API Key。
+     * 判断当前是否已配置完整有效的 Chat 网关地址与密钥。
+     * <p>
+     * 独立网关 {@code LLM_BASE_URL} 与 {@code LLM_API_KEY} 须同时非空方为有效；
+     * 若仅配置其中一项将视为未就绪并返回 {@code false}；二者均留空时回退校验硅基流动配置。
      *
-     * @return {@code true} 表示已配置
+     * @return {@code true} 表示已具备完整有效的 Chat 网关配置
      */
     public boolean isApiKeyConfigured() {
-        String key = aiProperties.getSiliconflow().getApiKey();
-        return key != null && !key.isBlank();
+        return evaluateEffectiveGateway().gateway() != null;
     }
 
     /**
      * 获取当前配置的主推理模型名称。
      *
-     * @return 主推理模型名
+     * @return 去除首尾空白后的主推理模型名
      */
     public String getChatModelName() {
-        return aiProperties.getSiliconflow().getChatModel();
+        AiProperties.SiliconFlow sf = aiProperties.getSiliconflow();
+        return trimToEmpty(sf != null ? sf.getChatModel() : null);
     }
 
     /**
@@ -203,7 +211,7 @@ public class LlmChatService {
                     return response.aiMessage().text();
                 } catch (RuntimeException ex) {
                     lastError = ex;
-                    log.warn("调用硅基流动{}失败 (attempt {}/{}): {}", modelLabel, attempt, maxAttempts, ex.getMessage());
+                    log.warn("调用{}失败 (attempt {}/{}): {}", modelLabel, attempt, maxAttempts, ex.getMessage());
                     if (attempt < maxAttempts) {
                         sleepQuietly(800L * attempt);
                     }
@@ -215,10 +223,12 @@ public class LlmChatService {
     }
 
     private ChatModel getOrCreateChatModel() {
+        EffectiveChatGateway gateway = requireEffectiveGateway();
         AiProperties.SiliconFlow sf = aiProperties.getSiliconflow();
-        String apiKey = requireApiKey();
+        String chatModel = getChatModelName();
         Map<String, Object> customParameters = buildCustomParameters(sf.getEnableThinking(), sf.getThinkingBudget());
-        String fingerprint = buildModelFingerprint(sf, apiKey, sf.isReturnThinking(), sf.isSendThinking(), customParameters);
+        String fingerprint = buildModelFingerprint(
+                gateway, chatModel, sf.getTimeoutSeconds(), sf.isReturnThinking(), sf.isSendThinking(), customParameters);
         if (cachedChatModel != null && fingerprint.equals(cachedChatFingerprint)) {
             return cachedChatModel;
         }
@@ -227,9 +237,9 @@ public class LlmChatService {
                 return cachedChatModel;
             }
             OpenAiChatModel.OpenAiChatModelBuilder builder = OpenAiChatModel.builder()
-                    .baseUrl(sf.getBaseUrl())
-                    .apiKey(apiKey)
-                    .modelName(sf.getChatModel())
+                    .baseUrl(gateway.baseUrl())
+                    .apiKey(gateway.apiKey())
+                    .modelName(chatModel)
                     .temperature(0.0d)
                     .timeout(Duration.ofSeconds(Math.max(30L, sf.getTimeoutSeconds())))
                     .maxRetries(1)
@@ -245,13 +255,15 @@ public class LlmChatService {
     }
 
     private StreamingChatModel getOrCreateStreamingChatModel() {
+        EffectiveChatGateway gateway = requireEffectiveGateway();
         AiProperties.SiliconFlow sf = aiProperties.getSiliconflow();
-        String apiKey = requireApiKey();
+        String chatModel = getChatModelName();
         Boolean effectiveStreamThinking = sf.getStreamEnableThinking() != null
                 ? sf.getStreamEnableThinking()
                 : sf.getEnableThinking();
         Map<String, Object> customParameters = buildCustomParameters(effectiveStreamThinking, sf.getThinkingBudget());
-        String fingerprint = buildModelFingerprint(sf, apiKey, sf.isReturnThinking(), sf.isSendThinking(), customParameters);
+        String fingerprint = buildModelFingerprint(
+                gateway, chatModel, sf.getTimeoutSeconds(), sf.isReturnThinking(), sf.isSendThinking(), customParameters);
         if (cachedStreamingModel != null && fingerprint.equals(cachedStreamingFingerprint)) {
             return cachedStreamingModel;
         }
@@ -260,9 +272,9 @@ public class LlmChatService {
                 return cachedStreamingModel;
             }
             OpenAiStreamingChatModel.OpenAiStreamingChatModelBuilder builder = OpenAiStreamingChatModel.builder()
-                    .baseUrl(sf.getBaseUrl())
-                    .apiKey(apiKey)
-                    .modelName(sf.getChatModel())
+                    .baseUrl(gateway.baseUrl())
+                    .apiKey(gateway.apiKey())
+                    .modelName(chatModel)
                     .temperature(0.1d)
                     .timeout(Duration.ofSeconds(Math.max(30L, sf.getTimeoutSeconds())))
                     .returnThinking(sf.isReturnThinking())
@@ -277,7 +289,7 @@ public class LlmChatService {
     }
 
     /**
-     * 构造硅基流动混合思考扩展请求参数（未显式配置时不注入多余字段，保持对所有 OpenAI 兼容模型零侵入）。
+     * 构造 OpenAI 兼容网关混合思考扩展请求参数（未显式配置时不注入多余字段，保持对所有 OpenAI 兼容模型零侵入）。
      *
      * @param enableThinking 是否显式开关思考模式
      * @param thinkingBudget 思考 Token 预算上限
@@ -294,26 +306,100 @@ public class LlmChatService {
         return params.isEmpty() ? Map.of() : Map.copyOf(params);
     }
 
-    private String buildModelFingerprint(AiProperties.SiliconFlow sf,
-                                         String apiKey,
+    private String buildModelFingerprint(EffectiveChatGateway gateway,
+                                         String chatModel,
+                                         long timeoutSeconds,
                                          boolean returnThinking,
                                          boolean sendThinking,
                                          Map<String, Object> customParameters) {
-        return sf.getBaseUrl()
-                + "|" + sf.getChatModel()
-                + "|" + sf.getTimeoutSeconds()
+        return gateway.baseUrl()
+                + "|" + chatModel
+                + "|" + timeoutSeconds
                 + "|" + returnThinking
                 + "|" + sendThinking
                 + "|" + customParameters
-                + "|" + apiKey.hashCode();
+                + "|" + sha256Hex(gateway.apiKey());
     }
 
-    private String requireApiKey() {
-        String apiKey = aiProperties.getSiliconflow().getApiKey();
-        if (apiKey == null || apiKey.isBlank()) {
-            throw new BusinessException(503, "未配置硅基流动 SILICONFLOW_API_KEY，无法调用大模型生成回答");
+    private EffectiveChatGateway requireEffectiveGateway() {
+        GatewayResolution resolution = evaluateEffectiveGateway();
+        if (resolution.gateway() == null) {
+            throw new BusinessException(503, resolution.errorMessage());
         }
-        return apiKey.trim();
+        return resolution.gateway();
+    }
+
+    private GatewayResolution evaluateEffectiveGateway() {
+        AiProperties.Llm llm = aiProperties.getLlm();
+        AiProperties.SiliconFlow sf = aiProperties.getSiliconflow();
+
+        String llmBaseUrl = trimToEmpty(llm != null ? llm.getBaseUrl() : null);
+        String llmApiKey = trimToEmpty(llm != null ? llm.getApiKey() : null);
+        boolean hasLlmBaseUrl = !llmBaseUrl.isEmpty();
+        boolean hasLlmApiKey = !llmApiKey.isEmpty();
+
+        if (hasLlmBaseUrl && hasLlmApiKey) {
+            return GatewayResolution.valid(new EffectiveChatGateway(llmBaseUrl, llmApiKey));
+        }
+        if (hasLlmBaseUrl) {
+            return GatewayResolution.invalid(
+                    "已配置独立 Chat 网关 LLM_BASE_URL，但缺少配套的 LLM_API_KEY；独立网关须成对配置，已拒绝发起请求");
+        }
+        if (hasLlmApiKey) {
+            return GatewayResolution.invalid(
+                    "已配置独立 Chat 网关 LLM_API_KEY，但缺少配套的 LLM_BASE_URL；独立网关须成对配置，已拒绝发起请求");
+        }
+
+        String sfBaseUrl = trimToEmpty(sf != null ? sf.getBaseUrl() : null);
+        String sfApiKey = trimToEmpty(sf != null ? sf.getApiKey() : null);
+        if (sfApiKey.isEmpty()) {
+            return GatewayResolution.invalid(
+                    "未配置有效模型密钥（LLM_BASE_URL + LLM_API_KEY 或 SILICONFLOW_API_KEY），无法调用大模型生成回答");
+        }
+        if (sfBaseUrl.isEmpty()) {
+            return GatewayResolution.invalid(
+                    "未配置有效模型网关地址（LLM_BASE_URL 或 SILICONFLOW_BASE_URL），无法调用大模型生成回答");
+        }
+        return GatewayResolution.valid(new EffectiveChatGateway(sfBaseUrl, sfApiKey));
+    }
+
+    private static String trimToEmpty(String raw) {
+        return raw == null ? "" : raw.trim();
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("JDK 缺少 SHA-256 算法", ex);
+        }
+    }
+
+    /**
+     * 解析后的有效 Chat 网关配置载体（覆写 {@link #toString()} 脱敏密钥以防日志泄漏）。
+     */
+    private record EffectiveChatGateway(String baseUrl, String apiKey) {
+
+        @Override
+        public String toString() {
+            return "EffectiveChatGateway{baseUrl='" + baseUrl + "', apiKey='***'}";
+        }
+    }
+
+    /**
+     * 网关配置求值结果（成功返回有效网关，失败返回 503 提示信息）。
+     */
+    private record GatewayResolution(EffectiveChatGateway gateway, String errorMessage) {
+
+        private static GatewayResolution valid(EffectiveChatGateway gateway) {
+            return new GatewayResolution(gateway, null);
+        }
+
+        private static GatewayResolution invalid(String errorMessage) {
+            return new GatewayResolution(null, errorMessage);
+        }
     }
 
     private void sleepQuietly(long millis) {

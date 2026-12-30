@@ -30,11 +30,10 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class QdrantVectorService {
 
-    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
-    private static final int UPSERT_BATCH_SIZE = 64;
+    private static final MediaType JSON = QdrantUpsertBatchRequestBody.JSON_MEDIA_TYPE;
+    static final int UPSERT_BATCH_SIZE = 64;
     private static final int DELETE_ID_BATCH_SIZE = 200;
     private static final int RETRIEVE_ID_BATCH_SIZE = 200;
-    private static final int MAX_PAYLOAD_CONTENT_CHARS = 8000;
 
     /**
      * AI 与 Qdrant 配置（构造器注入）。
@@ -103,34 +102,8 @@ public class QdrantVectorService {
 
         for (int start = 0; start < points.size(); start += UPSERT_BATCH_SIZE) {
             int end = Math.min(points.size(), start + UPSERT_BATCH_SIZE);
-            List<Map<String, Object>> batchPayload = new ArrayList<>(end - start);
-            for (int i = start; i < end; i++) {
-                CodeVectorPoint p = points.get(i);
-                Map<String, Object> payload = new LinkedHashMap<>();
-                payload.put("repoId", p.repoId());
-                payload.put("repoKey", p.repoKey());
-                payload.put("commitSha", p.commitSha());
-                payload.put("filePath", p.filePath());
-                payload.put("language", p.language());
-                payload.put("symbolType", p.symbolType());
-                payload.put("symbolName", p.symbolName());
-                payload.put("qualifiedName", p.qualifiedName());
-                payload.put("signature", p.signature());
-                payload.put("annotations", p.annotations());
-                payload.put("calledSymbols", p.calledSymbols());
-                payload.put("startLine", p.startLine());
-                payload.put("endLine", p.endLine());
-                payload.put("content", truncateContent(p.content()));
-
-                Map<String, Object> pointObj = new LinkedHashMap<>();
-                pointObj.put("id", p.pointId());
-                pointObj.put("vector", p.vector());
-                pointObj.put("payload", payload);
-                batchPayload.add(pointObj);
-            }
-
-            Map<String, Object> bodyMap = Map.of("points", batchPayload);
-            executeJsonRequest("PUT", url, bodyMap, "写入 Qdrant 向量批次失败");
+            RequestBody requestBody = new QdrantUpsertBatchRequestBody(objectMapper, points, start, end);
+            executePutRequestBody(url, requestBody, "写入 Qdrant 向量批次失败");
         }
         log.info("Qdrant 向量入库完成: collection={}, points={}", collection, points.size());
     }
@@ -388,6 +361,21 @@ public class QdrantVectorService {
         }
     }
 
+    private void executePutRequestBody(String url, RequestBody requestBody, String errorPrefix) {
+        try {
+            Request req = baseRequest(url).put(requestBody).build();
+            try (Response resp = okHttpClient.newCall(req).execute()) {
+                if (!resp.isSuccessful()) {
+                    throw new BusinessException(502, errorPrefix + ": HTTP " + resp.code() + " - " + readBodyQuietly(resp));
+                }
+            }
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            throw new BusinessException(502, errorPrefix + ": " + ex.getMessage());
+        }
+    }
+
     private void executeJsonRequest(String method, String url, Object bodyObj, String errorPrefix) {
         try {
             String json = objectMapper.writeValueAsString(bodyObj);
@@ -434,14 +422,5 @@ public class QdrantVectorService {
         } catch (IOException ex) {
             return "";
         }
-    }
-
-    private String truncateContent(String content) {
-        if (content == null) {
-            return "";
-        }
-        return content.length() <= MAX_PAYLOAD_CONTENT_CHARS
-                ? content
-                : content.substring(0, MAX_PAYLOAD_CONTENT_CHARS);
     }
 }

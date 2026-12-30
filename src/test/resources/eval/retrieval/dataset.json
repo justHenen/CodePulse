@@ -1,0 +1,1412 @@
+{
+  "schemaVersion": "1.1",
+  "description": "CodePulse RAG 检索消融实验正式 60 题评测集（HikariCP / gson / mybatis-3，固定历史 Commit，每仓 20 题：精确符号 4、自然语义 6、流程 4、跨文件 4、异常边界 2；所有证据统一收紧至单方法核心行为行区间）",
+  "repositories": [
+    {
+      "repoKey": "brettwooldridge/HikariCP",
+      "localDir": "work/eval/HikariCP",
+      "repoId": 1001,
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063"
+    },
+    {
+      "repoKey": "google/gson",
+      "localDir": "work/eval/gson",
+      "repoId": 1002,
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f"
+    },
+    {
+      "repoKey": "mybatis/mybatis-3",
+      "localDir": "work/eval/mybatis-3",
+      "repoId": 1003,
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54"
+    }
+  ],
+  "questions": [
+    {
+      "id": "HIKARI-01",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "EXACT_SYMBOL",
+      "question": "ConcurrentBag.borrow 如何优先从线程本地列表借用连接并在无可用连接时经交接队列挂起等待？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java",
+          "startLine": 134,
+          "endLine": 142,
+          "symbolName": "borrow",
+          "required": true,
+          "expectedSnippet": "threadLocalList.get()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java",
+          "startLine": 159,
+          "endLine": 169,
+          "symbolName": "borrow",
+          "required": true,
+          "expectedSnippet": "handoffQueue.poll(timeout, NANOSECONDS)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-02",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "EXACT_SYMBOL",
+      "question": "PropertyElf.parseDuration 如何解析带时间单位后缀的配置字符串（如毫秒、秒、分钟）？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/PropertyElf.java",
+          "startLine": 246,
+          "endLine": 269,
+          "symbolName": "parseDuration",
+          "required": true,
+          "expectedSnippet": "parseDuration(String value)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-03",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "EXACT_SYMBOL",
+      "question": "FastList.remove 为什么按倒序遍历底层数组来查找并移除目标元素？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/FastList.java",
+          "startLine": 130,
+          "endLine": 144,
+          "symbolName": "remove",
+          "required": true,
+          "expectedSnippet": "public boolean remove(Object element)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-04",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "EXACT_SYMBOL",
+      "question": "SuspendResumeLock 如何利用信号量控制连接池获取许可、暂停挂起与恢复放行？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/SuspendResumeLock.java",
+          "startLine": 63,
+          "endLine": 73,
+          "symbolName": "acquire",
+          "required": true,
+          "expectedSnippet": "acquisitionSemaphore.tryAcquire()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/SuspendResumeLock.java",
+          "startLine": 80,
+          "endLine": 83,
+          "symbolName": "suspend",
+          "required": true,
+          "expectedSnippet": "acquisitionSemaphore.acquireUninterruptibly(MAX_PERMITS)"
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/SuspendResumeLock.java",
+          "startLine": 85,
+          "endLine": 88,
+          "symbolName": "resume",
+          "required": true,
+          "expectedSnippet": "acquisitionSemaphore.release(MAX_PERMITS)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-05",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "NATURAL_SEMANTIC",
+      "question": "连接池在检测到借出的数据库连接长时间未归还时，如何触发泄漏告警并打印调用堆栈？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/ProxyLeakTask.java",
+          "startLine": 75,
+          "endLine": 86,
+          "symbolName": "run",
+          "required": true,
+          "expectedSnippet": "Connection leak detection triggered"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-06",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "NATURAL_SEMANTIC",
+      "question": "在向业务返回物理连接前，连接池如何校验一条数据库物理连接是否已经失效断连？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/PoolBase.java",
+          "startLine": 154,
+          "endLine": 180,
+          "symbolName": "isConnectionDead",
+          "required": true,
+          "expectedSnippet": "connection.isValid(validationSeconds)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-07",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "NATURAL_SEMANTIC",
+      "question": "连接归还到池中之前，如何依据脏标记将自动提交、只读、事务隔离级别与目录状态恢复为默认值？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/PoolBase.java",
+          "startLine": 212,
+          "endLine": 236,
+          "symbolName": "resetConnectionState",
+          "required": true,
+          "expectedSnippet": "DIRTY_BIT_READONLY"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-08",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "NATURAL_SEMANTIC",
+      "question": "后台定时巡检任务如何检测系统时钟回拨并清理超时空闲连接、维持最小空闲连接数量？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 815,
+          "endLine": 822,
+          "symbolName": "HouseKeeper",
+          "required": true,
+          "expectedSnippet": "Retrograde clock change detected"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 830,
+          "endLine": 845,
+          "symbolName": "HouseKeeper",
+          "required": true,
+          "expectedSnippet": "fillPool(true)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-09",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "NATURAL_SEMANTIC",
+      "question": "如何在不立刻强杀正在执行 SQL 的活跃连接前提下，将池中全部存量连接标记为待驱逐并逐步关闭？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 381,
+          "endLine": 384,
+          "symbolName": "softEvictConnections",
+          "required": true,
+          "expectedSnippet": "public void softEvictConnections()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 626,
+          "endLine": 635,
+          "symbolName": "softEvictConnection",
+          "required": true,
+          "expectedSnippet": "poolEntry.markEvicted()"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-10",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "NATURAL_SEMANTIC",
+      "question": "连接池停机关闭时如何停止借用容器、中止活跃连接并排空关闭全部底层物理连接？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 226,
+          "endLine": 245,
+          "symbolName": "shutdown",
+          "required": true,
+          "expectedSnippet": "abortActiveConnections(assassinExecutor)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-11",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "WORKFLOW",
+      "question": "HikariPool.getConnection 从申请挂起锁、循环借用连接、跳过失效条目到超时抛错的核心主循环流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 158,
+          "endLine": 184,
+          "symbolName": "getConnection",
+          "required": true,
+          "expectedSnippet": "connectionBag.borrow(timeout, MILLISECONDS)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-12",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "WORKFLOW",
+      "question": "HikariPool.createPoolEntry 新建连接条目并注册最大生命周期淘汰与保活定时任务的核心流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 488,
+          "endLine": 506,
+          "symbolName": "createPoolEntry",
+          "required": true,
+          "expectedSnippet": "new MaxLifetimeTask(poolEntry)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-13",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "WORKFLOW",
+      "question": "PoolBase.newConnection 从底层数据源获取物理连接、执行建连初始化以及失败清理的核心流程是怎样的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/PoolBase.java",
+          "startLine": 368,
+          "endLine": 395,
+          "symbolName": "newConnection",
+          "required": true,
+          "expectedSnippet": "setupConnection(connection)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-14",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "WORKFLOW",
+      "question": "HikariConfig.validate 启动前对池名称、数据源选项及连接超时、空闲连接数等核心数值参数校验修正的流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/HikariConfig.java",
+          "startLine": 1038,
+          "endLine": 1063,
+          "symbolName": "validate",
+          "required": true,
+          "expectedSnippet": "public void validate()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/HikariConfig.java",
+          "startLine": 1120,
+          "endLine": 1141,
+          "symbolName": "validateNumerics",
+          "required": true,
+          "expectedSnippet": "connectionTimeout < SOFT_TIMEOUT_FLOOR"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-15",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "CROSS_FILE",
+      "question": "业务代码调用 HikariDataSource.getConnection 时，如何经双重检查懒初始化后委托给 HikariPool 获取连接？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/HikariDataSource.java",
+          "startLine": 103,
+          "endLine": 127,
+          "symbolName": "getConnection",
+          "required": true,
+          "expectedSnippet": "pool = result = new HikariPool(this)"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 158,
+          "endLine": 184,
+          "symbolName": "getConnection",
+          "required": true,
+          "expectedSnippet": "connectionBag.borrow(timeout, MILLISECONDS)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-16",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "CROSS_FILE",
+      "question": "关闭代理连接时，如何跨 ProxyConnection、PoolEntry 与 ConcurrentBag 完成语句清理、条目回收与容器归还？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java",
+          "startLine": 243,
+          "endLine": 269,
+          "symbolName": "close",
+          "required": true,
+          "expectedSnippet": "poolEntry.recycle()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/PoolEntry.java",
+          "startLine": 77,
+          "endLine": 83,
+          "symbolName": "recycle",
+          "required": true,
+          "expectedSnippet": "void recycle()"
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/com/zaxxer/hikari/util/ConcurrentBag.java",
+          "startLine": 186,
+          "endLine": 206,
+          "symbolName": "requite",
+          "required": true,
+          "expectedSnippet": "public void requite("
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-17",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "CROSS_FILE",
+      "question": "连接泄漏检测任务是如何由工厂按阈值调度并在连接正常归还时取消的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/ProxyLeakTaskFactory.java",
+          "startLine": 38,
+          "endLine": 41,
+          "symbolName": "schedule",
+          "required": true,
+          "expectedSnippet": "ProxyLeakTask schedule("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/ProxyLeakTask.java",
+          "startLine": 88,
+          "endLine": 94,
+          "symbolName": "cancel",
+          "required": true,
+          "expectedSnippet": "scheduledFuture.cancel(false)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-18",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "CROSS_FILE",
+      "question": "连接池创建物理连接条目时，HikariPool 与 PoolBase 如何协同完成新建物理连接和会话参数初始化？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 488,
+          "endLine": 506,
+          "symbolName": "createPoolEntry",
+          "required": true,
+          "expectedSnippet": "newPoolEntry(getTotalConnections() == 0)"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/PoolBase.java",
+          "startLine": 368,
+          "endLine": 379,
+          "symbolName": "newConnection",
+          "required": true,
+          "expectedSnippet": "setupConnection(connection)"
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/PoolBase.java",
+          "startLine": 411,
+          "endLine": 435,
+          "symbolName": "setupConnection",
+          "required": true,
+          "expectedSnippet": "connection.setAutoCommit(isAutoCommit)"
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-19",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "EXCEPTION_BOUNDARY",
+      "question": "当连接池初始化阶段在 initializationFailTimeout 窗口内持续建连失败时，如何判定并抛出 PoolInitializationException？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/HikariPool.java",
+          "startLine": 575,
+          "endLine": 598,
+          "symbolName": "checkFailFast",
+          "required": true,
+          "expectedSnippet": "throwPoolInitializationException("
+        }
+      ]
+    },
+    {
+      "id": "HIKARI-20",
+      "repoKey": "brettwooldridge/HikariCP",
+      "commitSha": "afbb9ddb9ddbf39598e3e03af4cb868c4471d063",
+      "category": "EXCEPTION_BOUNDARY",
+      "question": "代理连接在执行 JDBC 操作抛出 SQLException 时，如何依据 SQLState、错误码及自定义异常覆盖策略判定断连并驱逐？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/com/zaxxer/hikari/pool/ProxyConnection.java",
+          "startLine": 156,
+          "endLine": 181,
+          "symbolName": "checkException",
+          "required": true,
+          "expectedSnippet": "sqlState.startsWith(\"08\")"
+        }
+      ]
+    },
+    {
+      "id": "GSON-01",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "EXACT_SYMBOL",
+      "question": "Gson.FutureTypeAdapter 在处理自引用或循环依赖类型的适配器解析时是如何占位并延迟委托的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/Gson.java",
+          "startLine": 952,
+          "endLine": 975,
+          "symbolName": "FutureTypeAdapter",
+          "required": true,
+          "expectedSnippet": "static class FutureTypeAdapter"
+        }
+      ]
+    },
+    {
+      "id": "GSON-02",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "EXACT_SYMBOL",
+      "question": "TypeToken.getSuperclassTypeParameter 如何提取匿名子类声明的泛型父类实际类型参数？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/reflect/TypeToken.java",
+          "startLine": 81,
+          "endLine": 88,
+          "symbolName": "getSuperclassTypeParameter",
+          "required": true,
+          "expectedSnippet": "static Type getSuperclassTypeParameter("
+        }
+      ]
+    },
+    {
+      "id": "GSON-03",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "EXACT_SYMBOL",
+      "question": "FieldNamingPolicy.separateCamelCase 如何按指定分隔符拆分驼峰命名的字段名称？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/FieldNamingPolicy.java",
+          "startLine": 123,
+          "endLine": 133,
+          "symbolName": "separateCamelCase",
+          "required": true,
+          "expectedSnippet": "static String separateCamelCase("
+        }
+      ]
+    },
+    {
+      "id": "GSON-04",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "EXACT_SYMBOL",
+      "question": "JsonReader.consumeNonExecutePrefix 如何跳过 JSON 文本开头用于防 XSS 的非执行安全前缀？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+          "startLine": 1562,
+          "endLine": 1579,
+          "symbolName": "consumeNonExecutePrefix",
+          "required": true,
+          "expectedSnippet": "private void consumeNonExecutePrefix()"
+        }
+      ]
+    },
+    {
+      "id": "GSON-05",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "NATURAL_SEMANTIC",
+      "question": "反序列化缺少无参构造器的普通类时，框架如何在不同运行环境下按多级降级策略绕过构造器分配对象实例？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/UnsafeAllocator.java",
+          "startLine": 39,
+          "endLine": 52,
+          "symbolName": "create",
+          "required": true,
+          "expectedSnippet": "allocateInstance"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "gson/src/main/java/com/google/gson/internal/UnsafeAllocator.java",
+          "startLine": 61,
+          "endLine": 76,
+          "symbolName": "create",
+          "required": true,
+          "expectedSnippet": "ObjectStreamClass.class"
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "gson/src/main/java/com/google/gson/internal/UnsafeAllocator.java",
+          "startLine": 85,
+          "endLine": 96,
+          "symbolName": "create",
+          "required": true,
+          "expectedSnippet": "ObjectInputStream.class"
+        }
+      ]
+    },
+    {
+      "id": "GSON-06",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "NATURAL_SEMANTIC",
+      "question": "在序列化和反序列化字段过滤阶段，如何结合修饰符、版本注解、内部类设置及注解要求决定跳过某个字段？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/Excluder.java",
+          "startLine": 149,
+          "endLine": 176,
+          "symbolName": "excludeField",
+          "required": true,
+          "expectedSnippet": "isValidVersion(field.getAnnotation(Since.class)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-07",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "NATURAL_SEMANTIC",
+      "question": "内部用于保持插入顺序的平衡二叉查找树映射在插入或删除节点后，如何执行左右子树高度失衡的旋转调整？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java",
+          "startLine": 318,
+          "endLine": 334,
+          "symbolName": "rebalance",
+          "required": true,
+          "expectedSnippet": "rotateLeft(node)"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "gson/src/main/java/com/google/gson/internal/LinkedTreeMap.java",
+          "startLine": 336,
+          "endLine": 352,
+          "symbolName": "rebalance",
+          "required": true,
+          "expectedSnippet": "rotateRight(node)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-08",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "NATURAL_SEMANTIC",
+      "question": "流式解析 JSON 发生结构错误时，如何把当前对象与数组嵌套栈拼接成可读的路径表达式用于定位？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+          "startLine": 1458,
+          "endLine": 1483,
+          "symbolName": "getPath",
+          "required": true,
+          "expectedSnippet": "public String getPath()"
+        }
+      ]
+    },
+    {
+      "id": "GSON-09",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "NATURAL_SEMANTIC",
+      "question": "流式写出字符串值时，如何根据是否启用 HTML 安全转义对引号、控制字符与特殊符号进行替换编码？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/stream/JsonWriter.java",
+          "startLine": 564,
+          "endLine": 592,
+          "symbolName": "string",
+          "required": true,
+          "expectedSnippet": "private void string(String value)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-10",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "NATURAL_SEMANTIC",
+      "question": "流式读取带反斜杠转义的字符串时，如何把四位十六进制 Unicode 编码还原为目标字符？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/stream/JsonReader.java",
+          "startLine": 1500,
+          "endLine": 1522,
+          "symbolName": "readEscapeCharacter",
+          "required": true,
+          "expectedSnippet": "case 'u':"
+        }
+      ]
+    },
+    {
+      "id": "GSON-11",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "WORKFLOW",
+      "question": "Gson.getAdapter 在线程局部变量登记占位适配器、遍历工厂链创建并回填缓存以及清理现场的流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/Gson.java",
+          "startLine": 411,
+          "endLine": 435,
+          "symbolName": "getAdapter",
+          "required": true,
+          "expectedSnippet": "call.setDelegate(candidate)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-12",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "WORKFLOW",
+      "question": "ConstructorConstructor.get 在无自定义实例创建器时，依次按无参构造器、常见集合默认实现到不安全分配器回退的流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/ConstructorConstructor.java",
+          "startLine": 83,
+          "endLine": 95,
+          "symbolName": "get",
+          "required": true,
+          "expectedSnippet": "newUnsafeAllocator(type, rawType)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-13",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "WORKFLOW",
+      "question": "ReflectiveTypeAdapterFactory.getBoundFields 沿类继承链扫描字段、展开别名列表并检测重名字段冲突的核心流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",
+          "startLine": 148,
+          "endLine": 175,
+          "symbolName": "getBoundFields",
+          "required": true,
+          "expectedSnippet": "declares multiple JSON fields named"
+        }
+      ]
+    },
+    {
+      "id": "GSON-14",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "WORKFLOW",
+      "question": "MapTypeAdapterFactory 适配器在写出 Map 时，如何检测复杂键并决定输出键值对二维数组还是普通 JSON 对象？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java",
+          "startLine": 214,
+          "endLine": 242,
+          "symbolName": "write",
+          "required": true,
+          "expectedSnippet": "if (hasComplexKeys)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-15",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "CROSS_FILE",
+      "question": "使用 GsonBuilder 组装工厂链构建 Gson 后，跳过指定工厂获取下游委托适配器的跨文件衔接是如何实现的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/GsonBuilder.java",
+          "startLine": 562,
+          "endLine": 573,
+          "symbolName": "create",
+          "required": true,
+          "expectedSnippet": "public Gson create()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "gson/src/main/java/com/google/gson/Gson.java",
+          "startLine": 488,
+          "endLine": 509,
+          "symbolName": "getDelegateAdapter",
+          "required": true,
+          "expectedSnippet": "public <T> TypeAdapter<T> getDelegateAdapter("
+        }
+      ]
+    },
+    {
+      "id": "GSON-16",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "CROSS_FILE",
+      "question": "反射型适配器在反序列化普通 Java 对象时，如何与对象构造器工厂配合完成实例化与字段读取？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",
+          "startLine": 209,
+          "endLine": 228,
+          "symbolName": "read",
+          "required": true,
+          "expectedSnippet": "constructor.construct()"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "gson/src/main/java/com/google/gson/internal/ConstructorConstructor.java",
+          "startLine": 83,
+          "endLine": 95,
+          "symbolName": "get",
+          "required": true,
+          "expectedSnippet": "newDefaultConstructor(rawType)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-17",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "CROSS_FILE",
+      "question": "类或字段声明 @JsonAdapter 注解后，注解工厂如何解析自定义序列化器或反序列化器并通过 TreeTypeAdapter 延迟委托？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/bind/JsonAdapterAnnotationTypeAdapterFactory.java",
+          "startLine": 51,
+          "endLine": 71,
+          "symbolName": "getTypeAdapter",
+          "required": true,
+          "expectedSnippet": "static TypeAdapter<?> getTypeAdapter("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "gson/src/main/java/com/google/gson/internal/bind/TreeTypeAdapter.java",
+          "startLine": 85,
+          "endLine": 90,
+          "symbolName": "delegate",
+          "required": true,
+          "expectedSnippet": "private TypeAdapter<T> delegate()"
+        }
+      ]
+    },
+    {
+      "id": "GSON-18",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "CROSS_FILE",
+      "question": "反射序列化前对字段和字段类型的排除判断是如何由 ReflectiveTypeAdapterFactory 与 Excluder 协同完成的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java",
+          "startLine": 65,
+          "endLine": 67,
+          "symbolName": "excludeField",
+          "required": true,
+          "expectedSnippet": "static boolean excludeField("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "gson/src/main/java/com/google/gson/internal/Excluder.java",
+          "startLine": 149,
+          "endLine": 176,
+          "symbolName": "excludeField",
+          "required": true,
+          "expectedSnippet": "public boolean excludeField("
+        }
+      ]
+    },
+    {
+      "id": "GSON-19",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "EXCEPTION_BOUNDARY",
+      "question": "序列化浮点数遇到 NaN 或无穷大时，Gson 默认如何校验并抛出 IllegalArgumentException？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/Gson.java",
+          "startLine": 320,
+          "endLine": 326,
+          "symbolName": "checkValidFloatingPoint",
+          "required": true,
+          "expectedSnippet": "Double.isNaN(value) || Double.isInfinite(value)"
+        }
+      ]
+    },
+    {
+      "id": "GSON-20",
+      "repoKey": "google/gson",
+      "commitSha": "ecaa57114f3cc51e091d6699c0d82cd2c84a3a7f",
+      "category": "EXCEPTION_BOUNDARY",
+      "question": "Gson.fromJson 在空输入流触发 EOFException 时为何返回 null，而读取中途遇到 EOFException 时又如何抛出 JsonSyntaxException？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "gson/src/main/java/com/google/gson/Gson.java",
+          "startLine": 876,
+          "endLine": 895,
+          "symbolName": "fromJson",
+          "required": true,
+          "expectedSnippet": "catch (EOFException e)"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-01",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "EXACT_SYMBOL",
+      "question": "MapperProxy.cachedInvoker 如何区分接口 default 方法与普通 Mapper 方法并缓存对应的调用器？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/binding/MapperProxy.java",
+          "startLine": 92,
+          "endLine": 112,
+          "symbolName": "cachedInvoker",
+          "required": true,
+          "expectedSnippet": "private MapperMethodInvoker cachedInvoker("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-02",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "EXACT_SYMBOL",
+      "question": "ParamNameResolver.getNamedParams 如何把单参数与多参数调用实参转换为 SQL 执行用的参数对象或 ParamMap？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/reflection/ParamNameResolver.java",
+          "startLine": 121,
+          "endLine": 144,
+          "symbolName": "getNamedParams",
+          "required": true,
+          "expectedSnippet": "public Object getNamedParams("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-03",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "EXACT_SYMBOL",
+      "question": "SqlSourceBuilder.parse 如何将 SQL 文本中的 #{...} 占位符替换为问号并构建参数映射列表？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/builder/SqlSourceBuilder.java",
+          "startLine": 43,
+          "endLine": 54,
+          "symbolName": "parse",
+          "required": true,
+          "expectedSnippet": "public SqlSource parse("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/builder/SqlSourceBuilder.java",
+          "startLine": 88,
+          "endLine": 91,
+          "symbolName": "handleToken",
+          "required": true,
+          "expectedSnippet": "public String handleToken("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-04",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "EXACT_SYMBOL",
+      "question": "Plugin.wrap 如何根据拦截器声明的接口签名按需创建 JDK 动态代理包裹目标对象？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/plugin/Plugin.java",
+          "startLine": 44,
+          "endLine": 52,
+          "symbolName": "wrap",
+          "required": true,
+          "expectedSnippet": "public static Object wrap("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-05",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "NATURAL_SEMANTIC",
+      "question": "会话级本地一级缓存的查询缓存键由语句编号、分页区间、SQL 语句与参数值等哪些维度拼装而成？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/executor/BaseExecutor.java",
+          "startLine": 202,
+          "endLine": 228,
+          "symbolName": "createCacheKey",
+          "required": true,
+          "expectedSnippet": "cacheKey.update(ms.getId())"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-06",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "NATURAL_SEMANTIC",
+      "question": "事务性二级缓存为何在事务未提交前只将新条目暂存在待提交区，等到提交时才统一刷入底层共享缓存？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/cache/decorators/TransactionalCache.java",
+          "startLine": 79,
+          "endLine": 81,
+          "symbolName": "putObject",
+          "required": true,
+          "expectedSnippet": "entriesToAddOnCommit.put(key, object)"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/cache/decorators/TransactionalCache.java",
+          "startLine": 94,
+          "endLine": 100,
+          "symbolName": "commit",
+          "required": true,
+          "expectedSnippet": "flushPendingEntries()"
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/org/apache/ibatis/cache/decorators/TransactionalCache.java",
+          "startLine": 113,
+          "endLine": 116,
+          "symbolName": "flushPendingEntries",
+          "required": true,
+          "expectedSnippet": "delegate.putObject(entry.getKey(), entry.getValue())"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-07",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "NATURAL_SEMANTIC",
+      "question": "批处理执行器如何复用相同 SQL 对应的预编译语句并在刷新阶段汇总每个批次的更新计数？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/executor/BatchExecutor.java",
+          "startLine": 55,
+          "endLine": 80,
+          "symbolName": "doUpdate",
+          "required": true,
+          "expectedSnippet": "public int doUpdate("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/executor/BatchExecutor.java",
+          "startLine": 122,
+          "endLine": 148,
+          "symbolName": "doFlushStatements",
+          "required": true,
+          "expectedSnippet": "stmt.executeBatch()"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-08",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "NATURAL_SEMANTIC",
+      "question": "内置连接池如何借助探活查询语句检测并判定一条数据库连接是否仍然有效？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/datasource/pooled/PooledDataSource.java",
+          "startLine": 573,
+          "endLine": 596,
+          "symbolName": "pingConnection",
+          "required": true,
+          "expectedSnippet": "statement.executeQuery(poolPingQuery).close()"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-09",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "NATURAL_SEMANTIC",
+      "question": "包含条件分支或循环标签的动态语句在每次执行时，如何依据当前参数上下文动态拼出最终待执行语句？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/scripting/xmltags/DynamicSqlSource.java",
+          "startLine": 37,
+          "endLine": 46,
+          "symbolName": "getBoundSql",
+          "required": true,
+          "expectedSnippet": "public BoundSql getBoundSql("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-10",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "NATURAL_SEMANTIC",
+      "question": "解析单个映射配置文件后，框架如何根据命名空间加载对应的 Java 接口并将其自动注册到配置中心？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/builder/xml/XMLMapperBuilder.java",
+          "startLine": 430,
+          "endLine": 447,
+          "symbolName": "bindMapperForNamespace",
+          "required": true,
+          "expectedSnippet": "private void bindMapperForNamespace()"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-11",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "WORKFLOW",
+      "question": "MapperMethod.execute 根据 SQL 命令类型（INSERT/UPDATE/DELETE/SELECT/FLUSH）及返回值类型路由调用 SqlSession 的完整流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/binding/MapperMethod.java",
+          "startLine": 59,
+          "endLine": 74,
+          "symbolName": "execute",
+          "required": true,
+          "expectedSnippet": "switch (command.getType())"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/binding/MapperMethod.java",
+          "startLine": 75,
+          "endLine": 95,
+          "symbolName": "execute",
+          "required": true,
+          "expectedSnippet": "case SELECT:"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-12",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "WORKFLOW",
+      "question": "BaseExecutor.query 检查关闭状态、按需清空本地缓存、查询一级缓存、未命中查库及处理延迟加载的完整流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/executor/BaseExecutor.java",
+          "startLine": 145,
+          "endLine": 173,
+          "symbolName": "query",
+          "required": true,
+          "expectedSnippet": "queryFromDatabase("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-13",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "WORKFLOW",
+      "question": "XMLConfigBuilder.parseConfiguration 按顺序解析全局配置根节点下各子元素的启动初始化流程是怎样的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/builder/xml/XMLConfigBuilder.java",
+          "startLine": 114,
+          "endLine": 135,
+          "symbolName": "parseConfiguration",
+          "required": true,
+          "expectedSnippet": "private void parseConfiguration(XNode root)"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-14",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "WORKFLOW",
+      "question": "PooledDataSource.popConnection 在空闲池借用、创建新连接、强制回收超时检出连接以及等待重试之间的获取连接流程是什么？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/datasource/pooled/PooledDataSource.java",
+          "startLine": 444,
+          "endLine": 456,
+          "symbolName": "popConnection",
+          "required": true,
+          "expectedSnippet": "state.idleConnections.remove(0)"
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/datasource/pooled/PooledDataSource.java",
+          "startLine": 458,
+          "endLine": 485,
+          "symbolName": "popConnection",
+          "required": true,
+          "expectedSnippet": "longestCheckoutTime > poolMaximumCheckoutTime"
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/org/apache/ibatis/datasource/pooled/PooledDataSource.java",
+          "startLine": 487,
+          "endLine": 505,
+          "symbolName": "popConnection",
+          "required": true,
+          "expectedSnippet": "condition.await(poolTimeToWait, TimeUnit.MILLISECONDS)"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-15",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "CROSS_FILE",
+      "question": "从获取 Mapper 接口代理实例到实际执行 SQL，MapperRegistry、MapperProxy 与 MapperMethod 之间是如何跨文件串接的？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/binding/MapperRegistry.java",
+          "startLine": 44,
+          "endLine": 54,
+          "symbolName": "getMapper",
+          "required": true,
+          "expectedSnippet": "public <T> T getMapper("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/binding/MapperProxy.java",
+          "startLine": 81,
+          "endLine": 90,
+          "symbolName": "invoke",
+          "required": true,
+          "expectedSnippet": "public Object invoke("
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/org/apache/ibatis/binding/MapperMethod.java",
+          "startLine": 59,
+          "endLine": 74,
+          "symbolName": "execute",
+          "required": true,
+          "expectedSnippet": "switch (command.getType())"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-16",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "CROSS_FILE",
+      "question": "开启二级缓存后，查询请求如何流经 CachingExecutor、TransactionalCacheManager 并回源到 BaseExecutor？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/executor/CachingExecutor.java",
+          "startLine": 94,
+          "endLine": 111,
+          "symbolName": "query",
+          "required": true,
+          "expectedSnippet": "public <E> List<E> query("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/cache/TransactionalCacheManager.java",
+          "startLine": 39,
+          "endLine": 41,
+          "symbolName": "putObject",
+          "required": true,
+          "expectedSnippet": "public void putObject("
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/org/apache/ibatis/executor/BaseExecutor.java",
+          "startLine": 145,
+          "endLine": 173,
+          "symbolName": "query",
+          "required": true,
+          "expectedSnippet": "localCache.getObject(key)"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-17",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "CROSS_FILE",
+      "question": "Configuration 创建 Executor 时如何通过 InterceptorChain 织入插件并在方法执行时由 Plugin.invoke 触发拦截？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/session/Configuration.java",
+          "startLine": 723,
+          "endLine": 737,
+          "symbolName": "newExecutor",
+          "required": true,
+          "expectedSnippet": "public Executor newExecutor("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/plugin/InterceptorChain.java",
+          "startLine": 29,
+          "endLine": 34,
+          "symbolName": "pluginAll",
+          "required": true,
+          "expectedSnippet": "public Object pluginAll("
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/org/apache/ibatis/plugin/Plugin.java",
+          "startLine": 55,
+          "endLine": 65,
+          "symbolName": "invoke",
+          "required": true,
+          "expectedSnippet": "public Object invoke("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-18",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "CROSS_FILE",
+      "question": "SimpleExecutor 执行一次数据库查询时，如何跨 PreparedStatementHandler 与 DefaultResultSetHandler 完成语句执行与结果集映射？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/executor/SimpleExecutor.java",
+          "startLine": 57,
+          "endLine": 69,
+          "symbolName": "doQuery",
+          "required": true,
+          "expectedSnippet": "public <E> List<E> doQuery("
+        },
+        {
+          "evidenceId": "E2",
+          "filePath": "src/main/java/org/apache/ibatis/executor/statement/PreparedStatementHandler.java",
+          "startLine": 63,
+          "endLine": 67,
+          "symbolName": "query",
+          "required": true,
+          "expectedSnippet": "public <E> List<E> query("
+        },
+        {
+          "evidenceId": "E3",
+          "filePath": "src/main/java/org/apache/ibatis/executor/resultset/DefaultResultSetHandler.java",
+          "startLine": 194,
+          "endLine": 206,
+          "symbolName": "handleResultSets",
+          "required": true,
+          "expectedSnippet": "handleResultSet(rsw, resultMap, multipleResults, null)"
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-19",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "EXCEPTION_BOUNDARY",
+      "question": "DefaultSqlSession.selectOne 在结果集为 0 条记录和多于 1 条记录时分别如何处理并抛出 TooManyResultsException？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/session/defaults/DefaultSqlSession.java",
+          "startLine": 73,
+          "endLine": 85,
+          "symbolName": "selectOne",
+          "required": true,
+          "expectedSnippet": "throw new TooManyResultsException("
+        }
+      ]
+    },
+    {
+      "id": "MYBATIS-20",
+      "repoKey": "mybatis/mybatis-3",
+      "commitSha": "bd58d4b1e338c51ea621bba0a00c8b3d1816bc54",
+      "category": "EXCEPTION_BOUNDARY",
+      "question": "自定义插件缺少 @Intercepts 注解或声明了目标类型不存在的方法签名时，Plugin.getSignatureMap 如何校验并抛出 PluginException？",
+      "evidences": [
+        {
+          "evidenceId": "E1",
+          "filePath": "src/main/java/org/apache/ibatis/plugin/Plugin.java",
+          "startLine": 67,
+          "endLine": 87,
+          "symbolName": "getSignatureMap",
+          "required": true,
+          "expectedSnippet": "throw new PluginException("
+        }
+      ]
+    }
+  ]
+}

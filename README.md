@@ -49,12 +49,16 @@ Spring Boot 启动时会自动读取项目根目录下的 `.env`（通过 `sprin
 | `GITHUB_TOKEN` | 空 | GitHub Personal Access Token（强烈建议配置防限流） |
 | `GITHUB_PROXY_URL` | 空 | 服务端访问 GitHub 时使用的 HTTP 代理（如 `http://127.0.0.1:7890`） |
 | `SILICONFLOW_BASE_URL` | `https://api.siliconflow.cn/v1` | OpenAI 兼容接口地址 |
+| `LLM_BASE_URL` | 空 | 可选独立 Chat 网关地址（需与 `LLM_API_KEY` 成对配置，仅作用于对话与 PR 审查） |
+| `LLM_API_KEY` | 空 | 可选独立 Chat 网关密钥（需与 `LLM_BASE_URL` 成对配置，修改后重启生效） |
 | `LLM_CHAT_MODEL` | `deepseek-ai/DeepSeek-V4.1-Flash` | 对话与 PR 审查主模型 |
 | `EMBEDDING_MODEL` | `BAAI/bge-m3` | 代码切片向量化模型 |
 | `RERANK_MODEL` | `BAAI/bge-reranker-v2-m3` | 混合检索重排模型 |
 | `CODEPULSE_WORKSPACE_DIR` | `./work/repos` | 本地 JGit 浅克隆仓库的临时工作目录 |
 | `CODEPULSE_DAILY_AI_QUOTA_USER` | `80` | 单用户每日 AI 调用额度上限 |
 | `CODEPULSE_DAILY_AI_QUOTA_GLOBAL` | `1000` | 全局每日 AI 调用额度上限 |
+
+> **可选独立 Chat 网关说明**：默认走硅基流动；如需将同步/流式问答与 PR Tool Calling 单独切到其他 OpenAI 兼容网关（不影响 Embedding / Rerank / Qdrant），可在 `.env` 中成对配置 `LLM_BASE_URL`、`LLM_API_KEY` 及对应 `LLM_CHAT_MODEL` 后重启。仅配置其中一项时服务会返回 503 且不发起上游请求；切回硅基流动时请清空二者并恢复 `LLM_CHAT_MODEL=deepseek-ai/DeepSeek-V4.1-Flash` 后重启。
 
 完整配置项请参考 `.env.example`。
 
@@ -110,7 +114,7 @@ java -jar target/codepulse-0.1.0-SNAPSHOT.jar
 
 ## 4. 运行自动化测试
 
-项目包含离线单元测试与基准评测校验套件，无需启动外部中间件即可运行：
+项目包含离线单元测试、检索消融校验、PR 评测集校验与 JVM 基准框架自测，无需启动外部中间件即可运行：
 
 ```bash
 mvn test
